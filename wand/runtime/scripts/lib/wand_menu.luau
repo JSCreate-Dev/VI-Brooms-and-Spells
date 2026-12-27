@@ -1,0 +1,164 @@
+-- The wand's keys, menu and saved settings. The menu itself is lib/hogwarts_ui.luau, shared with the brooms.
+-- wand_flashlight.luau calls setup() once, tick() once a frame and draw() from its HUD callback.
+-- Licence: GPL-3.0, see LICENSE in the repository.
+local UI = require("hogwarts_ui")({ -- the defaults; all of them can be changed in the game
+    { id = "draw", label = "Take out the wand", key = "HOME", pad = "LB+B" },
+    { id = "cast", label = "Cast (hold to keep it going)", key = "LMB", pad = "RT" },
+    { id = "next", label = "Next spell", key = "END", pad = "LB+X" },
+    { id = "menu", label = "This menu", key = "DELETE", pad = "LB+Y" },
+    { id = "near", label = "Hold target nearer", key = "COMMA", pad = "DPAD_DOWN" },
+    { id = "far", label = "Hold target farther", key = "PERIOD", pad = "DPAD_UP" },
+    { id = "bright", label = "Spell brightness", key = "PAUSE" },
+})
+local STORE = "menu" -- one entry in the script's own storage: spell, settings, keys
+local Menu = { hud = {} }
+local saved, at, ready, off = {}, 0, false, true -- off: the broom has the controls
+local saveAt: number? = nil
+local host: any = nil
+
+local function now() return vise.time.clock() end
+local function ask(name) -- the broom script's answer; false without it
+    if not (vise.exports and vise.exports.has and vise.exports.has(name)) then return false end
+    local ok, yes = pcall(vise.exports.call, name)
+    return ok and yes == true
+end
+
+-- ---- on screen ----
+local short: any = nil -- the spell's name: small, one second, then it fades
+function Menu.show(s) short = { s, now() } end
+function Menu.note(s, seconds) -- a fault, or the keys were put back
+    s = string.upper(string.sub(s, 1, 1)) .. string.sub(s, 2)
+    Menu.hud.notice = s; Menu.hud.till = now() + (seconds or 2.5)
+end
+-- the spell in use, small, under the weapon picture at the top right, as long as the wand is out
+local PLACE = { right = 33, down = 56, icon = 24, text = 17 } -- on a screen 1080 high; 33 is the edge GTA's own bars and map keep
+local spell: any = nil
+local alive, seen, quietAt, quiet, odd = 0, 0, 0, false, false
+function Menu.spell(id, name) if not spell or spell[1] ~= id then spell = { id, name, spell and now() or -9 } end end
+local function hidden(call, casting) -- where GTA hides its own display too: cutscenes, a black screen, the pause menu
+    if call("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b") == true or call("CAMERA::IS_SCREEN_FADED_OUT", "->b") == true then return true end
+    local p = not odd and call("MISC::_GET_PAUSE_STATE_FLAGS", "->b") == true
+    if p and casting then odd = true; host.log("the pause signal is on during play: not used"); return false end
+    return p
+end
+local function drawSpell(t, w, h)
+    local on = Menu.hud.active and spell and host.get("spell") and not quiet and not UI.isOpen() and t - alive < 0.25
+    seen = math.clamp(seen + (on and 0.12 or -0.2), 0, 1); if seen <= 0 or not spell then return end
+    local ui, k, a = vise.ui, h / 1080, 0.92 * seen; local fresh = math.clamp(1 - (t - spell[3]) / 0.45, 0, 1); a = math.min(1, a + 0.08 * fresh)
+    local x, y, px = w - PLACE.right * k, (PLACE.down + host.get("spellAt")) * k, PLACE.text * k
+    local wide = ui.measure_text_px and ui.measure_text_px(spell[2], px, 1) or #spell[2] * px * 0.55
+    for _, o in ipairs({ { 1.2, 1.3 }, { -1.2, 0.4 }, { 0, 2.6 } }) do ui.draw_text_px(x - wide + o[1] * k, y + o[2] * k, spell[2], px, 0.03, 0.02, 0.05, (o[2] > 2 and 0.35 or 0.7) * a, 1, 0) end
+    ui.draw_text_px(x - wide, y, spell[2], px, 0.96, 0.96, 0.95, a, 1, 0)
+    local s = PLACE.icon * (1 + 0.22 * fresh) * k; local ix, iy = x - wide - 6 * k - (PLACE.icon * k + s) / 2, y + px * 0.62 - s / 2
+    if host.icon and host.icon("back_" .. spell[1], ix, iy, s, s, 0.03, 0.02, 0.05, 0.9 * a) then host.icon("icon_" .. spell[1], ix, iy, s, s, 0.97, 0.97, 0.95, a) end -- without its picture: the name alone
+end
+function Menu.draw()
+    if not ready then return end
+    local t = now()
+    local vw, vh = vise.ui.viewport_size(); if vw > 0 then drawSpell(t, vw, vh) end
+    if Menu.hud.notice and t > Menu.hud.till then Menu.hud.notice = nil end
+    if short and t > short[2] + 1.25 then short = nil end
+    UI.draw({ notice = Menu.hud.notice, active = not Menu.hud.notice and not short and Menu.hud.active or nil }) -- one line at a time
+    if short and not Menu.hud.notice and not UI.isOpen() then
+        local w, h = vise.ui.viewport_size(); if w <= 0 then return end
+        local k = h / 1080; local a = math.clamp((short[2] + 1.25 - t) / 0.25, 0, 1)
+        vise.ui.draw_text_px(w / 2 + k, h - 95 * k, short[1], 18 * k, 0, 0, 0, 0.7 * a, 0, 1)
+        vise.ui.draw_text_px(w / 2, h - 96 * k, short[1], 18 * k, 0.95, 0.95, 0.96, a, 0, 1)
+    end
+end
+
+-- ---- keys ----
+function Menu.hit(id) return not off and UI.hit(id) end
+function Menu.down(id) return not off and (UI.down(id) or UI.hit(id)) end -- hit: a click shorter than one frame
+function Menu.riding() return ask("broom.riding") end
+function Menu.close() if UI.isOpen() then UI.close() end end
+function Menu.isOpen() return UI.isOpen() end
+function Menu.name(id) return UI.name(id) end
+function Menu.out(on) -- the wand is in the hand, or no longer
+    if on and not Menu.hud.active and not saved.hinted then saved.hinted = true; saveAt = now() + 0.6; UI.started() end -- the main keys: only the very first time
+    Menu.hud.active = on or nil
+end
+
+-- ---- settings: each knows its value and how to go to the next one ----
+local function flag(id, label)
+    return { id = id, label = label, value = function() return host.get(id) and "on" or "off" end, run = function() Menu.set(id, not host.get(id)) end }
+end
+local function steps(id, label, list)
+    local function where() local v, best = host.get(id), 1; for i, s in ipairs(list) do if math.abs(s[1] - v) < math.abs(list[best][1] - v) then best = i end end; return best end
+    return { id = id, label = label, value = function() return list[where()][2] end, run = function() Menu.set(id, list[where() % #list + 1][1]) end }
+end
+local SETTINGS = {
+    flag("sounds", "Spell sounds"),
+    flag("crosshair", "Crosshair"),
+    flag("effects", "Spell effects"),
+    steps("bright", "Spell brightness", { { 0.5, "50%" }, { 0.75, "75%" }, { 1, "100%" }, { 1.3, "130%" }, { 1.6, "160%" } }),
+    flag("lumos", "Wand light (Lumos)"),
+    steps("shake", "Camera shake", { { 0, "off" }, { 0.5, "half" }, { 1, "full" } }),
+    flag("panic", "People react to spells"),
+    flag("leave", "Incendio leaves fire"),
+    flag("spell", "Current spell on screen"),
+    steps("spellAt", "Its height", { { 0, "standard" }, { 12, "lower" }, { 28, "lower still" }, { 50, "lowest" }, { 90, "far down" } }),
+}
+local ROW = {}
+for _, s in ipairs(SETTINGS) do ROW[s.id] = s end
+
+local function write()
+    saveAt = nil; if not ready then return end
+    local ok, yes = pcall(vise.storage.set, STORE, table.clone(saved))
+    if not (ok and yes) then host.log("settings not saved: " .. tostring(yes)) end
+end
+function Menu.set(id, value)
+    host.set(id, value); saved.set = saved.set or {}; saved.set[id] = value; saveAt = now() + 0.6
+end
+function Menu.step(id) -- from its key: the next value, shown on screen
+    ROW[id].run(); Menu.show(ROW[id].label .. ": " .. ROW[id].value()); host.log(ROW[id].label .. ": " .. ROW[id].value())
+end
+function Menu.picked(n) saved.spell = n; saveAt = now() + 0.6 end
+
+-- h: spells, selected(), pick(n), get(id), set(id, value), blocked() (why the menu may not open, or nil), log
+function Menu.setup(h)
+    host = h
+    local ok, was = pcall(vise.storage.get, STORE)
+    if ok and type(was) == "table" then saved = table.clone(was) end
+    if type(saved.set) ~= "table" then saved.set = {} end
+    saved.set.police = nil -- up to v0.14 witnesses could be kept from calling the police
+    for _, s in ipairs(SETTINGS) do
+        local v = saved.set[s.id]
+        if type(v) == type(h.get(s.id)) and (type(v) ~= "number" or v == v and v >= 0 and v <= (s.id == "spellAt" and 90 or 1.6)) then h.set(s.id, v) end
+    end
+    local n = saved.spell
+    if type(n) == "number" and h.spells[n] then h.pick(n) end
+    UI.setup({
+        title = "Spells", items = h.spells, selected = h.selected, settings = SETTINGS,
+        pick = function(i) h.pick(i); Menu.picked(i) end,
+        hint = function(key)
+            return { key("cast") .. " cast, hold to keep it going,   " .. key("next") .. " next spell", key("menu") .. " for spells, settings and keys" }
+        end,
+        say = function(s) Menu.note(s, 4) end,
+        canOpen = function() return not off and h.blocked() == nil end,
+        load = function() return type(saved.keys) == "table" and saved.keys or nil end,
+        save = function(data) saved.keys = data; if data.hints and data.rides == 0 then saved.hinted = nil end; saveAt = now() + 0.6 end,
+    })
+    ready = true
+    if vise.exports and vise.exports.provide then 
+        vise.exports.provide("wand.menu", function() return UI.isOpen() end)
+        vise.exports.provide("wand.key", function(id) return (id == "draw" or id == "cast" or id == "next" or id == "menu") and UI.name(id) or nil end) -- for the broom's help card
+    end
+end
+
+-- what the game must not do while the menu is open; the camera stays free. The same list as the broom's
+local QUIET = { 0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, 0xAC4BD4F1, 0xD9D0E1C0, 0x8FFC75D6, 0xCEFD9220, 0x07CE1E61, 0xF84FA74F,
+    0xB2F377E8, 0xE30CD707, 0xDE794E3E, 0xDB096B85, 0x06052D11, 0x7DCA9C75, 0xB73BCA77, 0xF19BE385, 0x9469BE68, 0xCEE12B50, 0xD0842EDF, 0xF78D7337, 0x7F8D09B8,
+    0x9959A6F0, 0xF8982F00, 0xF63A17F9, 0x26A18F47, 0x09A92B8B, 0xF6BB7378, 0x424BD2D2, 0xFEFAB9B4, 0x63A0D258, 0x65D24C98, 0x22E0F7E7, 0x9785CE13, 0x889A626F,
+    0x4D8FB4C1, 0xFDA83190 }
+
+function Menu.tick(call, casting) -- first thing every frame
+    local t = now(); alive = t; if Menu.hud.active and t >= quietAt then quietAt = t + 0.1; quiet = hidden(call, casting) end; local dt = math.clamp(t - at, 1 / 240, 0.1); at = t
+    off = ask("broom.riding") or ask("broom.menu")
+    UI.tick(t, dt, false) -- also while the broom has the controls: holding Backspace must reset these keys too
+    if UI.isOpen() and (off or host.blocked()) then UI.close() end -- something happened to you while it was open
+    if UI.isOpen() then for _, c in ipairs(QUIET) do call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, c, false) end end
+    if saveAt and t >= saveAt then write() end
+end
+function Menu.stop() if saveAt then write() end end
+return Menu

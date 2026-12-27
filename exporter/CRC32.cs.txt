@@ -1,0 +1,9 @@
+// Takes the place of CUE4Parse/Utils/CRC32.cs, which is under another licence (Ms-PL) than the rest. Only what CUE4Parse itself uses.
+namespace CUE4Parse.Utils;
+
+public class CRC32
+{
+    private readonly System.IO.Hashing.Crc32 _crc = new();
+    public int Crc32Result => (int) _crc.GetCurrentHashAsUInt32();
+    public void SlurpBlock(byte[] block, int offset, int count) => _crc.Append(block.AsSpan(offset, count));
+}
