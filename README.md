@@ -187,7 +187,7 @@ You ride a hidden object that the script moves each frame. The brooms are new pr
 - **[GTA-6-Webshooters](https://github.com/dreddsy/GTA-6-Webshooters)** by dreddsy: the exporter, the animation converter and the way of moving the player that this mod builds on
 - **[VISE](https://github.com/letilav0/VISE)** by letilav0: script loader and file tools
 - **[CUE4Parse](https://github.com/FabianFG/CUE4Parse)**, **[SixNG](https://github.com/holdmysocks/SixNG)**, **[OpenRage](https://github.com/ragetools/openrage)** and **[vgmstream](https://github.com/vgmstream/vgmstream)**
-- **VODKA** by skuza-oss and **[Vice Peds](https://github.com/FrosttysBots/VicePeds)**
+- **[Vice Peds](https://github.com/FrosttysBots/VicePeds)**
 
 ## Licence
 
