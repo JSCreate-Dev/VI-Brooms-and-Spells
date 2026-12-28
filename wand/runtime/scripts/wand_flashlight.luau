@@ -1,4 +1,4 @@
--- Elder Wand v0.20. The version with comments: source/wand_flashlight.commented.luau
+-- Elder Wand v0.20.3. The version with comments: source/wand_flashlight.commented.luau
 
 local CFG = {
     item = "weaponspec_tool_flashlight_default",
@@ -44,19 +44,21 @@ local CFG = {
 }
 local Menu = require("wand_menu")
 local Own = { rows = {}, at = 0 }
-local KEEP, BEFORE = 30000, 18000
-local ROUTINE = { "search %(", "^[%d.]+ arm pose", " flies ", "bolt on screen", "^[%d.]+ target:", "from click to hit", "click seen", "^[%d.]+ item in hand" }
+local KEEP, BEFORE = 20000, 12000
+local ROUTINE = { "search (", " arm pose", " flies ", "bolt on screen", " target:", "from click to hit", "click seen", " item in hand" }
 function Own.trim(rows, most)
     local n = 0; for _, r in ipairs(rows) do n += #r + 6 end
     for _, pass in ipairs({ true, false }) do local i = 21
-        while n > most and i <= #rows do local go = not pass; if pass then for _, p in ipairs(ROUTINE) do if string.find(rows[i], p) then go = true; break end end end
+        while n > most and i <= #rows do local go = not pass; if pass then for _, p in ipairs(ROUTINE) do if string.find(rows[i], p, 1, true) then go = true; break end end end
             if go then n -= #rows[i] + 6; table.remove(rows, i) else i += 1 end end
     end
     return n
 end
-do local ok, old = pcall(function() return vise.storage.get("this_time") end)
-    if ok and type(old) == "table" then local cast = false; for _, r in ipairs(old) do if type(r) == "string" and string.find(r, " cast %d+ %(") then cast = true; break end end
-        if cast then Own.trim(old, BEFORE); pcall(vise.storage.set, "time_before", old) end end
+do local ok, old = pcall(function() return vise.storage.get("this_time") end); if ok and type(old) == "table" then Own.old = old end end
+function Own.past()
+    local old = Own.old; Own.old = nil; local rows, cast, n = {}, false, 0
+    for i = math.max(1, #old - 300), #old do local r = old[i]; if type(r) == "string" then table.insert(rows, string.sub(r, 1, 440)); if string.find(r, " cast ", 1, true) and string.match(string.sub(r, 1, 40), " cast %d+ %(") then cast = true end end end
+    if cast then Own.trim(rows, BEFORE); pcall(vise.storage.set, "time_before", rows) end
 end
 local function log(s)
     vise.log("wand: " .. s); Own.last, Own.lastAt = s, vise.time.clock()
@@ -64,6 +66,7 @@ local function log(s)
     Own.dirty = true
 end
 local function keepLog(at_once)
+    if Own.old then pcall(Own.past); if not at_once then return end end
     if not Own.dirty or not at_once and vise.time.clock() < Own.at then return end
     if not at_once and Own.busy and vise.time.clock() < Own.at + 20 then return end; Own.dirty = false; Own.at = vise.time.clock() + 3
     local ok, yes = pcall(vise.storage.set, "this_time", Own.rows)
@@ -273,12 +276,15 @@ local Pose = (vise :: any).anim and (vise :: any).anim.pose
 local Load = { state = CFG.clips and "ask" or "off", at = 0 }
 local Hold = {}
 local Arm = { clip = nil, w = 0, seen = {} }
-for _, c in pairs(CLIPS) do
+function Load.unpack(c)
+    if c.v then return c end
     local v = table.create(c.n * #BONES * 4, 0)
     for i = 1, c.n * #BONES * 4 do local x = tonumber(string.sub(c.q, i * 4 - 3, i * 4), 16); v[i] = (x >= 32768 and x - 65536 or x) / 32767 end
     c.v = v
     if c.chest ~= "" then c.t = table.create(c.n * 4, 0); for i = 1, c.n * 4 do local x = tonumber(string.sub(c.chest, i * 4 - 3, i * 4), 16); c.t[i] = (x >= 32768 and x - 65536 or x) / 32767 end end
+    return c
 end
+function Load.next() for _, c in pairs(CLIPS) do if not c.v then Load.unpack(c); return end end; Load.next = nil end
 local function poseOff(why)
     Load.state = "failed"; log("arm poses off: " .. why .. ". The game's flashlight arm is used")
     if Pose and Arm.ped then pcall(Pose.clear_all) end
@@ -302,7 +308,7 @@ local function mix(a, b, k)
     return o
 end
 local function sample(clip, t, loop)
-    local c, m = CLIPS[clip], #BONES * 4
+    local c, m = Load.unpack(CLIPS[clip]), #BONES * 4
     local f = 0
     if c.n > 1 then f = (loop and t % c.len or math.min(t, c.len)) / c.len * (c.n - 1) end
     local i = math.min(math.floor(f), math.max(c.n - 2, 0))
@@ -425,7 +431,7 @@ local function bodyTurn(ped, t, dt, rows)
     if not Body.W then return nil end
     Body.w = math.clamp(Body.w + (want and dt / 0.2 or -dt / 0.3), 0, 1)
     if Body.w <= 0 then bodyGone(ped); return nil end
-    local c = CLIPS[Arm.clip]
+    local c = Load.unpack(CLIPS[Arm.clip])
     if c.t then
         local f = math.clamp((age - LEAD) / c.len, 0, 1) * (c.n - 1); local i = math.min(math.floor(f), c.n - 2)
         Body.q = mix(table.move(c.t, i * 4 + 1, i * 4 + 4, 1, {}), table.move(c.t, i * 4 + 5, i * 4 + 8, 1, {}), f - i)
@@ -1181,27 +1187,57 @@ function Fly.stream(f, me)
 end
 Fly.stuck = {}
 local function own(v, x, y, z) return call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", v, x, y, z) end
-function Fly.stick(v, p, long)
-    local ox, oy, oz = own(v, 0, 0, 0); if not ox then return end; local q = {}
-    for i = 1, 3 do local x, y, z = own(v, i == 1 and 1 or 0, i == 2 and 1 or 0, i == 3 and 1 or 0); if not x then return end; q[i] = (p[1] - ox) * (x - ox) + (p[2] - oy) * (y - oy) + (p[3] - oz) * (z - oz) end
-    for _, c in ipairs(Fly.stuck) do if c.v == v then if size(sub(c.q, q)) < 0.7 or #c.more >= 2 then c.till = math.max(c.till, now() + long); return end; table.insert(c.more, { q = q, at = now() }); c.till = math.max(c.till, now() + long); return end end
-    if #Fly.stuck >= 3 then table.remove(Fly.stuck, 1) end; local h = math.max(CAR.half(v), 1.5); table.insert(Fly.stuck, { v = v, q = q, at = now(), till = now() + long, half = h * 0.8, more = {}, seed = math.random() * 6 })
+function Fly.axes(v)
+    local ox, oy, oz = own(v, 0, 0, 0); if not ox then return nil end; local b = { { ox, oy, oz } }
+    for i = 1, 3 do local x, y, z = own(v, i == 1 and 1 or 0, i == 2 and 1 or 0, i == 3 and 1 or 0); if not x then return nil end; b[i + 1] = { x - ox, y - oy, z - oz } end
+    return b
 end
+function Fly.inside(b, p) local d = sub(p, b[1]); return { dot(d, b[2]), dot(d, b[3]), dot(d, b[4]) } end
+function Fly.outside(b, q) local o = { 0, 0, 0 }; for i = 1, 3 do o[i] = b[1][i] + b[2][i] * q[1] + b[3][i] * q[2] + b[4][i] * q[3] end; return o end
 local GROW = { { 0, 0, 0, 1 }, { 1.2, 0.55, 0.08, 0.8 }, { 2.4, -0.6, 0.10, 0.85 }, { 4.0, 1.15, 0.15, 0.9 }, { 5.2, -1.2, 0.12, 0.8 } }
+local function tongues(c, q, at, along, up, big)
+    for k, s in ipairs({ 1.10, 0.82, 0.34 }) do
+        table.insert(c.list, { q = { q[1], math.clamp(q[2] + along + (k == 1 and 0 or k == 2 and 0.27 or -0.25) + rnd(-0.06, 0.06), -c.half, c.half), q[3] + up + (k == 1 and 0 or rnd(-0.08, 0.10)) },
+            at = at + (k - 1) * 0.35, size = s * big * rnd(0.92, 1.08), seed = math.random(), book = k == 3 and "burn" or "lick", tries = 0, first = k == 1 }) end
+end
+function Fly.stick(v, p, long)
+    local b = Fly.axes(v); if not b then return end; local q = Fly.inside(b, p); local t = now()
+    for _, c in ipairs(Fly.stuck) do if c.v == v then c.till = math.max(c.till, t + long)
+        if size(sub(c.q, q)) >= 0.7 and c.more < 2 then c.more += 1; tongues(c, q, t, 0, 0, 0.9) end; return end end
+    if #Fly.stuck >= 3 then table.remove(Fly.stuck, 1) end
+    local c = { v = v, q = q, at = t, till = t + long, half = math.max(CAR.half(v), 1.5) * 0.8, more = 0, list = {} }
+    for _, e in ipairs(GROW) do tongues(c, q, t + e[1], e[2], e[3], e[4]) end; table.insert(Fly.stuck, c)
+end
+function Fly.lay(c, b, e, me)
+    e.tries += 1; e.again = now() + 0.3; local w = Fly.outside(b, e.q); local d = unit(sub(w, Cam.p))
+    local yes, h = Ray.cast(me, Cam.p, { w[1] + d[1] * 1.6, w[2] + d[2] * 1.6, w[3] + d[3] * 1.6 }, Ray.ALL); if not (yes and h == c.v) then return end
+    local p = { buffer.readf32(Ray.pos, 0), buffer.readf32(Ray.pos, 4), buffer.readf32(Ray.pos, 8) }; if size(sub(p, w)) > 0.9 then return end
+    local n = { buffer.readf32(Ray.nor, 0), buffer.readf32(Ray.nor, 4), buffer.readf32(Ray.nor, 8) }; if size(n) < 0.5 or dot(n, d) > 0 then n = { -d[1], -d[2], -d[3] } end
+    e.on = Fly.inside(b, { p[1] + n[1] * 0.03, p[2] + n[2] * 0.03, p[3] + n[3] * 0.03 }); e.n = { dot(n, b[2]), dot(n, b[3]), dot(n, b[4]) }; e.at = math.max(e.at, now())
+end
 function Fly.stuckDraw(me)
-    for i = #Fly.stuck, 1, -1 do local c = Fly.stuck[i]; local t = now()
-        if t > c.till or not exists(c.v) then table.remove(Fly.stuck, i)
+    local asked = false
+    for i = #Fly.stuck, 1, -1 do local c = Fly.stuck[i]; local t = now(); local b = t <= c.till and exists(c.v) and Fly.axes(c.v)
+        if not b then table.remove(Fly.stuck, i)
         elseif Fly.view then
-            local gone = math.clamp((c.till - t) / 1.5, 0, 1); if t >= (c.look or 0) then c.look = t + 0.25; local x, y, z = own(c.v, c.q[1], c.q[2], c.q[3]); c.behind = x and Fly.hidden({ x, y, z + 0.2 }, me) end; c.vis = (c.vis or 1) + ((c.behind and 0 or 1) - (c.vis or 1)) * 0.12
-            local list = {}; for _, e in ipairs(GROW) do table.insert(list, { c.q, c.at + e[1], e[2], e[3], e[4] }) end; for _, m in ipairs(c.more) do table.insert(list, { m.q, m.at, 0, 0, 0.9 }) end
-            for n, e in ipairs(list) do local age = t - e[2]
-                if age > 0 then
-                    local x, y, z = own(c.v, e[1][1], math.clamp(e[1][2] + e[3], -c.half, c.half), e[1][3] + e[4]); if not x then break end
-                    local wide = (0.35 + 0.75 * math.min(1, age / 5)) * e[5]; local sx, sy, far = see(x, y, z + wide * 0.32)
-                    if sx and c.vis > 0.03 then local l = BOOK.burn[1]; local f = ((t * 0.8 + n * 0.37 + c.seed) % 1) * l; local k = math.floor(f); f -= k; local h = math.min(wide * Fly.scale / far, 0.4); local a = 0.9 * CFG.fireAlpha * c.vis * gone * math.min(1, age * 3) * Fly.bright * math.clamp((far - 0.4) / 0.6, 0, 1); local turn = "_" .. n % BOOK.burn[2]
-                        Fly.add({ "burn_" .. (k + 1) % l + 1 .. turn, sx, sy, h, h, 1, 0.80, 0.52, a * f * (2 - f) }); f = 1 - f; Fly.add({ "burn_" .. k + 1 .. turn, sx, sy, h, h, 1, 0.80, 0.52, a * f * (2 - f) }) end
-                    if i == #Fly.stuck and (n == 1 or n == 4) then Fly.gta("stuck" .. n, "fire", { x, y, z }, n == 1 and 0.18 or 0.26) end
-                    if n == 1 then Fly.lamp({ x, y, z + 0.4 }, { 1, 0.44, 0.10 }, 6, (3 + 4 * math.min(1, age / 5)) * flick(i + 6) * gone) end
+            if t >= (c.look or 0) then c.look = t + 0.25; local w = Fly.outside(b, c.q); c.behind = Fly.hidden({ w[1], w[2], w[3] + 0.2 }, me) end; c.vis = (c.vis or 1) + ((c.behind and 0 or 1) - (c.vis or 1)) * 0.12
+            local lit = 0
+            for n, e in ipairs(c.list) do local age = t - e.at
+                if age > 0 and not e.on and e.tries < 4 and not asked and t >= (e.again or 0) then asked = true; Fly.lay(c, b, e, me); age = t - e.at end
+                if age > 0 and e.on then local w = Fly.outside(b, e.on); lit += 1
+                    local gone = math.clamp((c.till - t - e.seed * 0.8) / 1.5, 0, 1); local breath = 0.5 + 0.5 * math.sin(t * (1.6 + e.seed) + e.seed * 40)
+                    local wide = e.size * (0.45 + 0.55 * math.min(1, age / 3)) * (0.86 + 0.18 * breath); local sx, sy, far = see(w[1], w[2], w[3] + wide * 0.30)
+                    if sx and c.vis > 0.03 then
+                        local eye = unit(sub(Cam.p, w)); local face = math.clamp((eye[1] * (b[2][1] * e.n[1] + b[3][1] * e.n[2] + b[4][1] * e.n[3]) + eye[2] * (b[2][2] * e.n[1] + b[3][2] * e.n[2] + b[4][2] * e.n[3]) + eye[3] * (b[2][3] * e.n[1] + b[3][3] * e.n[2] + b[4][3] * e.n[3]) + 0.10) / 0.35, 0, 1)
+                        local B = BOOK[e.book]; local f = ((t * 0.8 + e.seed) % 1) * B[1]; local k = math.floor(f); f -= k; local h = math.min(wide * Fly.scale / far, 0.4)
+                        local a = 0.74 * CFG.fireAlpha * c.vis * gone * face * math.min(1, age / 0.8) * (0.70 + 0.30 * breath) * Fly.bright * math.clamp((far - 0.4) / 0.6, 0, 1); local turn = "_" .. n % B[2]
+                        if a > 0.01 then
+                            if e.first then Fly.pic("glow", { w[1], w[2], w[3] + wide * 0.25 }, wide * 1.7, { 1, 0.50, 0.16 }, 0.11 * c.vis * gone * face * math.min(1, age / 0.8)) end
+                            Fly.add({ e.book .. "_" .. (k + 1) % B[1] + 1 .. turn, sx, sy, h, h, 1, 0.80, 0.52, a * f * (2 - f) }); f = 1 - f; Fly.add({ e.book .. "_" .. k + 1 .. turn, sx, sy, h, h, 1, 0.80, 0.52, a * f * (2 - f) })
+                        end
+                    end
+                    if i == #Fly.stuck and (n == 1 or n == 10) then Fly.gta("stuck" .. (n == 1 and 1 or 4), "fire", w, n == 1 and 0.18 or 0.26) end
+                    if lit == 1 then Fly.lamp({ w[1], w[2], w[3] + 0.4 }, { 1, 0.44, 0.10 }, 6, (3 + 4 * math.min(1, age / 5)) * flick(i + 6) * gone) end
                 end
             end
         end
@@ -1977,13 +2013,18 @@ function CAR.incendio(v, me)
     call("FIRE::START_ENTITY_FIRE", "h,f32,i32,i32->", v, 1.0, 0, 0); table.insert(Doom, { car = v, at = now() + 0.5, born = now(), engine = call("VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", v) })
     CAR.blame(v, "Incendio on a driver"); Fly.leave("keep", v, 2.5, true); Fly.leave("later", v, 0.3, true); Fly.harm("case", "Incendio on a vehicle", v)
 end
+function CAR.which(v)
+    local m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", v); local n = 0
+    for seat = -1, 14 do local p = call("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", v, seat); if p and exists(p) then n += 1 end end
+    return string.format("model %s, half length %.1f m, %.0f kg, %d people in it", type(m) == "string" and (string.gsub(string.reverse(m), ".", function(c) return string.format("%02X", string.byte(c)) end)) or type(m) == "number" and string.format("%.0f", m) or tostring(m), CAR.half(v), massOf(v), n)
+end
 function CAR.avada(v, me, rider, go)
     local why = isCar(v) and unfitCar(v, me, "avada") or not isCar(v) and "gone" or nil; if go and why == "a wreck" then why = nil; log("the vehicle is a wreck by now: thrown all the same") end; if why then log("Avada Kedavra missed the vehicle: " .. why); return end
     if Cars[v] then carRelease(Cars[v], "Avada Kedavra") end
     local x, y, z = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", v, true); local mx, my = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", me, true); if not x or not mx then return end
     local d = math.max(0.5, math.sqrt((x - mx) ^ 2 + (y - my) ^ 2)); local dx, dy = (x - mx) / d, (y - my) / d
     local k = math.clamp(math.sqrt(1500 / massOf(v)), 0.5, 1.25); local old = speedOf(v)
-    if not go then CAR.strike(v, me, rider, old, dx, dy, k)
+    if not go then log("Avada Kedavra, the vehicle: " .. CAR.which(v)); CAR.strike(v, me, rider, old, dx, dy, k)
         if Hold.hits() then Hold.pend = { car = v, rider = rider, at = now() }; log("Avada Kedavra stays on the vehicle, the knockback comes when you let go"); return end
     end
     local push = CFG.carBlast * k - (go and 0 or CFG.carJolt * k)
@@ -1992,7 +2033,7 @@ function CAR.avada(v, me, rider, go)
     call("ENTITY::SET_ENTITY_ANGULAR_VELOCITY", "h,v3->", v, -dy * 1.6 * k, dx * 1.6 * k, 0.8 * k)
     local boom = Fly.booms.at_(me, { x, y, z }, true); CAR.wear(v, boom and 0.2 or 0.3, boom and 0.1 or 0.2); Fly.harm("case", "Avada Kedavra blasts a vehicle", v)
     log(string.format("Avada Kedavra blasts a vehicle: %.0f kg, pushed with %.1f m/s", massOf(v), push))
-    table.insert(Doom, { blast = v, x = x, y = y, z = z, top = z, at = now() + 2 })
+    table.insert(Doom, { blast = v, x = x, y = y, z = z, top = z, at = now() + 2 }); CAR.after = { v = v, n = 0, at = now() + 1 }
 end
 function CAR.wear(v, most1, most2)
     local body, engine = call("VEHICLE::GET_VEHICLE_BODY_HEALTH", "h->f32", v) or 1, call("VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", v) or 1
@@ -2047,6 +2088,8 @@ local function litTick(me)
 end
 local function carTick(me)
     seatTick(me); litTick(me)
+    local a = CAR.after; if a and now() >= a.at then a.n += 1; a.at = now() + 1; if a.n >= 8 then CAR.after = nil end
+        log(string.format("%d s after the blast: vehicle there %s, wreck %s", a.n, tostring(exists(a.v)), tostring(exists(a.v) and call("ENTITY::IS_ENTITY_DEAD", "h->b", a.v)))) end
     for i = #Doom, 1, -1 do local d = Doom[i]
         if now() >= d.at then
             if d.blast then
@@ -2820,7 +2863,7 @@ do
         panic = function(v) if Fly.panic then Fly.panic.on = v end end,
     }
     local names = {}; for i, s in ipairs(SPELLS) do names[i] = s.name end
-    Menu.setup({ icon = function(...) return Fly.sheets ~= nil and Fly.sheets.draw(...) end, spells = names, log = log, selected = function() return Spell.n end,
+    Menu.setup({ icon = function(...) return Fly.sheets ~= nil and Fly.sheets.draw(...) end, spells = names, log = log, selected = function() return Spell.n end, wheel = wheel,
         pick = function(n) if n ~= Spell.n then if D then D.next = nil end; Hold.stop("another spell"); setSpell(n) end end,
         get = function(id) return GET[id]() end, set = function(id, v) SET[id](v) end,
         blocked = function() if broken then return "switched off" end; local ped = vise.native.available() and call("PLAYER::PLAYER_PED_ID", "->h"); if not exists(ped) then return "no player" end; return whyNot(ped) end })
@@ -2858,7 +2901,7 @@ local function tick()
     effectTick(ped); Fly.tick(ped); Safe.run("fire left behind", Fly.leaveTick, ped)
 end
 vise.on_tick(function()
-    keepLog(false); Fly.sheetTick()
+    keepLog(false); if Load.next then Load.next() else Fly.sheetTick() end
     if Fly.water then local k = Fly.sheets.state; local ok, e = pcall(Fly.water.load, log, k == "ready" or k == "part" or k == "off"); if not ok then log("water: switched off, " .. tostring(e)); Fly.water = nil end
         if Fly.water and Fly.water.hudBad and not Fly.water.told then Fly.water.told = true; log("water: cannot be drawn: " .. Fly.water.hudBad) end end
     if Fly.bad then log("visuals switched off, the spells go on: " .. Fly.bad); Fly.bad = nil end
@@ -2882,4 +2925,4 @@ vise.on_unload(function(reason)
     if Fly.panic then pcall(Fly.panic.stop) end
     pcall(putAway, "script stopped"); pcall(castOff, "script stopped"); armGone()
 end)
-log("v0.20 (Elder Wand: Levioso, Accio, Incendio, Avada Kedavra) loaded: pick the flashlight in the weapon wheel, or press " .. Menu.name("draw") .. "; " .. Menu.name("next") .. " changes the spell, " .. Menu.name("menu") .. " opens the menu")
+log("v0.20.3 (Elder Wand: Levioso, Accio, Incendio, Avada Kedavra) loaded: pick the flashlight in the weapon wheel, or press " .. Menu.name("draw") .. "; " .. Menu.name("next") .. " changes the spell, " .. Menu.name("menu") .. " opens the menu")

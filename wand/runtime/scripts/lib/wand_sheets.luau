@@ -69,8 +69,8 @@ local function rows(j: any, till: number)
     local at, bits, n, last = j.at :: number, j.bits :: number, j.n :: number, buffer.len(j.d) :: number
     local readu8, writeu8, readu16, writeu32 = buffer.readu8, buffer.writeu8, buffer.readu16, buffer.writeu32
     local rshift, lshift, band = bit32.rshift, bit32.lshift, bit32.band
-    local run: number = j.m.run
-    while j.row < size do
+    local run: number = j.m.run; local most = j.row + 20 -- lines a frame, however fast the PC is: VISE counts steps, not time
+    while j.row < size and j.row < most do
         local up, cur = j.up :: buffer, j.cur :: buffer -- column x is kept at x + 1; place 0 is the empty border
         local x, base = 0, j.row * size * 4
         while x < size do
@@ -126,7 +126,7 @@ function Sheets.tick(most: number, overlay: boolean?) -- most: seconds it may ta
         end end
         if turns > 0 then local old = Sheets.books[name]; Sheets.books[name] = { count, math.max(old and old[2] or 0, turn0 + turns) } end
     end
-    for _, b in ipairs(m.more or {}) do Sheets.at[b[1]] = { id, b[2], b[3], b[4], b[4], m.size } end -- small ones in a free corner
+    for _, b in ipairs(m.more or {}) do Sheets.at[b[1]] = { id, b[2], b[3], b[4], b[5] or b[4], m.size } end -- small ones in a free corner
     table.insert(fresh, id); done += 1; Sheets.count = done; job = nil
 end
 

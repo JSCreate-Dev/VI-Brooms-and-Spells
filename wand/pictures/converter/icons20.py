@@ -1,5 +1,6 @@
 """Hogwarts' own four spell icons -> the free corner of the sheet one1, so they cost no picture place of VISE's 16. Run after sheets12.py and before packsheets.py.
-  python -B icons20.py <folder with UI_T_levioso.png, UI_T_accio.png, UI_T_incendio.png, UI_T_avadakedavra.png> [folder with one1.npz, else ../work/sheets]
+  python -B icons20.py <folder with UI_T_levioso.png, UI_T_accio.png, UI_T_incendio.png, UI_T_avadakedavra.png> [folder with one1.npz, else ../work/sheets] [wand_icon.png from build_icon.py]
+The third: the wand itself for the display at the top right; without it the display shows the spell alone.
 An icon that is missing is left out: the wand then shows the spell's name alone. Needs numpy and Pillow."""
 import sys, pathlib
 import numpy as np
@@ -17,4 +18,11 @@ for i, n in enumerate(("levioso", "accio", "incendio", "avadakedavra")):
     for k, a in enumerate((white, dark)):
         c = np.asarray(Image.fromarray(a.astype("f4")).resize((PX - 2, PX - 2), Image.LANCZOS), float).clip(0, 1); x, y = X + (i * 2 + k) % 3 * PX, Y + (i * 2 + k) // 3 * PX
         s[y + 1:y + PX - 1, x + 1:x + PX - 1] = np.round(c * 63).astype("uint8"); more.append((("icon_", "back_")[k] + n[:5], x, y, PX))
-z["s"] = s; z["more"] = np.array([f"{a},{b},{c},{d}" for a, b, c, d in more]); np.savez_compressed(f, **z); print(len(more) // 2, "icons in one1")
+W = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None
+if W and W.is_file():
+    im = Image.open(W).convert("RGBA"); im = im.crop(im.getbbox()); q = np.asarray(im, float) / 255; al = q[..., 3]; li = q[..., :3] @ [.2126, .7152, .0722] * al; li = np.clip(li / np.quantile(li[al > .9], .97), 0, 1) ** .8
+    for k, a in enumerate((al, li)): # its whole shape, and its light: 150 x 32 each in the free row at the bottom
+        c = np.asarray(Image.fromarray(a.astype("f4")).resize((148, 30), Image.LANCZOS), float).clip(0, 1); y = 448 + 32 * k
+        s[y + 1:y + 31, X + 1:X + 149] = np.round(c * 63).astype("uint8"); more.append((("wand_back", "wand_light")[k], X, y, 150, 32))
+else: print("no wand picture given: the display shows the spell alone")
+z["s"] = s; z["more"] = np.array([",".join(map(str, m)) for m in more]); np.savez_compressed(f, **z); print(len(more), "small pictures in one1")

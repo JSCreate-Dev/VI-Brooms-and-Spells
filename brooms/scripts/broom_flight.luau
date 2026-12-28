@@ -1,4 +1,4 @@
--- Broom Flight v0.15.0 for GTA VI (VISE Luau).
+-- Broom Flight v0.15.1 for GTA VI (VISE Luau).
 -- Flight feel modelled on open-world broom flying: hover in place, fly where the camera looks, climb / dive, boost that drains and refills.
 -- Moves the player the way GTA-6-Webshooters by dreddsy does: he rides a hidden "carrier" object that the script moves each frame.
 -- Licence: GPL-3.0. The brooms, riding moves and sounds are not part of the source: the installer makes them from your own Hogwarts Legacy.
@@ -9,7 +9,8 @@
 
 local CFG = {
     cruise = 18,        -- m/s top speed without boost
-    boost = 40,         -- m/s top speed while boosting (144 km/h)
+    boost = 45,         -- m/s top speed while boosting (162 km/h)
+    boostAccel = 2.2,   -- times accel while boosting: 18 to 45 m/s takes as long as 18 to 40 did in v0.15.0
     accel = 9,          -- m/s2 towards the wanted speed
     brake = 5,          -- m/s2 slow-down with no input (you hover once stopped)
     climb = 8,          -- m/s straight up / down with Space / Ctrl
@@ -881,7 +882,8 @@ local function flightCamTick(ped, dt)
     local speed = len(B.v)
     local target = add(B.p, { 0, 0, -0.3 })
     local preset = CAMERA_PRESETS[flightCam.preset]
-    local distance = preset.distance + math.min(speed / 30, 1) * 2
+    local rush = math.min(speed / 30, 1) + math.clamp((speed - 40) / 40, 0, 0.125) -- the last part: above the old top speed
+    local distance = preset.distance + rush * 2
     -- controller: straight behind the broom and moving with it, so uneven frames can't shake it; otherwise a little to the right
     flightCam.side = lerp(flightCam.side or 0.5, B.plane and 0 or 0.5, 1 - math.exp(-3 * dt))
     flightCam.far = flightCam.p and lerp(flightCam.far or distance, distance, 1 - math.exp(-3 * dt)) or distance
@@ -905,7 +907,7 @@ local function flightCamTick(ped, dt)
     local aim = add(add(target, f, 1.2), p, -1)
     local pitch = math.atan2(aim[3], math.sqrt(aim[1]^2 + aim[2]^2))
     local yaw = math.atan2(-aim[1], aim[2])
-    flightCam.fov = lerp(flightCam.fov, preset.fov + math.min(speed / 30, 1) * 10, dt * 3)
+    flightCam.fov = lerp(flightCam.fov, preset.fov + rush * 10, dt * 3)
     call("CAMERA::SET_CAM_COORD", "i32,v3,b->", flightCam.id, p[1], p[2], p[3], false)
     call("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", flightCam.id, pitch, math.rad(B.roll or 0) * STEER.camRoll, yaw, 2, false)
     call("CAMERA::SET_CAM_FOV", "i32,f32->", flightCam.id, flightCam.fov)
@@ -951,7 +953,7 @@ local function soundStop()
 end
 local function soundTick(dt, speed, lean, boosting)
     if not soundOn or SND.fails >= 6 then return end
-    local t = now(); local fast = math.clamp(speed / 34, 0, 1.1); local started = false
+    local t = now(); local fast = math.clamp(speed / 34, 0, speed > 37.4 and math.min(1.1 + (speed - 37.4) / 55, 1.24) or 1.1); local started = false
     SND.loops.wind.want = 0.03 + 0.25 * fast ^ 1.3 + (boosting and 0.03 or 0)
     SND.loops.hiss.want = math.clamp((speed - 12) / 24, 0, 1) * (boosting and 0.18 or 0.12)
     SND.loops.hum.want = 0.4 - 0.34 * math.min(1, speed / 12)
@@ -1426,10 +1428,10 @@ local function planeStep(dt, stage, top)
     B.nose = math.clamp(((B.nose or 0) + B.noseRate * dt) * math.exp(-2.5 * still * dt), -lim, lim)
     -- throttle, brake, and gravity's share on the way up and down
     local go, by
-    if B.boosting then go, by = top, CFG.accel * 1.8
+    if B.boosting then go, by = top, CFG.accel * CFG.boostAccel
     elseif gas > 0.02 then go, by = gas * top, CFG.accel
-        if s > go then by = PLANE.coast * 2 end
-    else go, by = 0, PLANE.coast + 2.5 * still end
+        if s > go then by = PLANE.coast * 2.45 end
+    else go, by = 0, PLANE.coast * (s > CFG.cruise and 1.23 or 1) + 2.5 * still end
     go *= 1 - PLANE.slope * math.sin(B.nose)
     if brake > 0.02 and not B.boosting then
         if s < 0.4 and not B.braked then B.backing = true end -- backwards only with a fresh pull once he has stopped
@@ -1492,7 +1494,7 @@ local function fly(ped, dt)
         if now()<(B.recoveryUntil or 0) then want=mul(want,.3) end
         if len(want) > top then want = mul(unit(want), top) end
         local diff = add(want, B.v, -1); local dl = len(diff)
-        local rate = (x == 0 and y == 0 and up == 0 and down == 0) and CFG.brake or (B.boosting and CFG.accel * 1.8 or CFG.accel)
+        local rate = (x == 0 and y == 0 and up == 0 and down == 0) and CFG.brake or (B.boosting and CFG.accel * CFG.boostAccel or CFG.accel)
         if dl > 0 then B.v = add(B.v, diff, math.min(1, rate * dt / dl)) end
     else
         -- 1. keys swing the aim round, the nose chases the aim
@@ -1515,7 +1517,7 @@ local function fly(ped, dt)
         local speed = pSpeed or throttle >= 0 and throttle * top or throttle * CFG.cruise * STEER.reverse
         if now() < (B.recoveryUntil or 0) then speed *= .3 end
         local idle = y == 0 and up == 0 and down == 0
-        local rate = pRate or idle and CFG.brake or (B.boosting and CFG.accel * 1.8 or CFG.accel)
+        local rate = pRate or idle and CFG.brake * (len(B.v) > CFG.cruise and 1.25 or 1) or (B.boosting and CFG.accel * CFG.boostAccel or CFG.accel)
         local lift = B.lift or 0
         if plane then -- the rest of the flight code sees the stick as climb and dive only while he hovers
             up = still > 0.5 and math.max(pStick, 0) or 0; down = still > 0.5 and math.max(-pStick, 0) or 0
@@ -2044,4 +2046,4 @@ end)
 vise.ui.on_hud(function() UI.draw(HUD) end)
 
 say(string.format("Broom Flight is ready: %s gets on, %s opens the menu", UI.name("mount"), UI.name("menu")), 12)
-log("loaded v0.15.0")
+log("loaded v0.15.1")

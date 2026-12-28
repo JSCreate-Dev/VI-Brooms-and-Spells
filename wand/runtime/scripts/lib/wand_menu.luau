@@ -30,19 +30,34 @@ function Menu.note(s, seconds) -- a fault, or the keys were put back
     s = string.upper(string.sub(s, 1, 1)) .. string.sub(s, 2)
     Menu.hud.notice = s; Menu.hud.till = now() + (seconds or 2.5)
 end
--- the spell in use, small, under the weapon picture at the top right, as long as the wand is out
-local PLACE = { right = 33, down = 56, icon = 24, text = 17 } -- on a screen 1080 high; 33 is the edge GTA's own bars and map keep
+-- the wand and under it the spell in use, small, at the top right, as long as the wand is out. The wand is our own picture: GTA shows its weapon picture only for moments,
+-- and no function is known that tells when. Ours lies where GTA's does, in the same shape, and is away while the weapon wheel is open
+local PLACE = { right = 33, down = 70, icon = 24, text = 17, wand = 36, wide = 132, high = 28 } -- on a screen 1080 high; 33 is the edge GTA's own bars and map keep
 local spell: any = nil
-local alive, seen, quietAt, quiet, odd = 0, 0, 0, false, false
+local alive, seen, quietAt = 0, 0, 0
+local quiet: any = nil; local drawn: any = nil; local told: any = nil; local lines = 0
 function Menu.spell(id, name) if not spell or spell[1] ~= id then spell = { id, name, spell and now() or -9 } end end
-local function hidden(call, casting) -- where GTA hides its own display too: cutscenes, a black screen, the pause menu
-    if call("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b") == true or call("CAMERA::IS_SCREEN_FADED_OUT", "->b") == true then return true end
-    local p = not odd and call("MISC::_GET_PAUSE_STATE_FLAGS", "->b") == true
-    if p and casting then odd = true; host.log("the pause signal is on during play: not used"); return false end
-    return p
+-- where GTA hides its own display too. A signal counts only after it was seen off once, and never again once it is on while a spell flies: so none can hide the display for good
+local SIGNS: { any } = { { "a cutscene", "ANIMSCENE::_IS_CUTSCENE_PLAYING" }, { "a black screen", "CAMERA::IS_SCREEN_FADED_OUT" }, { "the pause menu", "MISC::_GET_PAUSE_STATE_FLAGS" } }
+local function hidden(call, casting)
+    local why = nil
+    for _, s in ipairs(SIGNS) do
+        if not s.odd then
+            if call(s[2], "->b") ~= true then s.off = true
+            elseif casting then s.odd = true; host.log("the signal for " .. s[1] .. " is on during play: not used")
+            elseif s.off then why = why or s[1]
+            elseif not s.told then s.told = true; host.log("the signal for " .. s[1] .. " was never off: not used yet") end
+        end
+    end
+    return why
+end
+local function report(t) -- for the log: is it on the screen, where, and if not, why
+    local why = not Menu.hud.active and "the wand is away" or not host.get("spell") and "switched off in the menu" or quiet or UI.isOpen() and "the menu is open" or not drawn and "nothing drawn yet" or nil
+    local s = why and "hidden: " .. why or drawn
+    if s ~= told and lines < 40 and (why ~= "nothing drawn yet" or t > (Menu.outAt or t) + 1) then told = s; lines += 1; host.log("top right display " .. s) end
 end
 local function drawSpell(t, w, h)
-    local on = Menu.hud.active and spell and host.get("spell") and not quiet and not UI.isOpen() and t - alive < 0.25
+    local on = Menu.hud.active and spell and host.get("spell") and not quiet and not UI.isOpen() and t - alive < 0.25; if not on then drawn = nil end
     seen = math.clamp(seen + (on and 0.12 or -0.2), 0, 1); if seen <= 0 or not spell then return end
     local ui, k, a = vise.ui, h / 1080, 0.92 * seen; local fresh = math.clamp(1 - (t - spell[3]) / 0.45, 0, 1); a = math.min(1, a + 0.08 * fresh)
     local x, y, px = w - PLACE.right * k, (PLACE.down + host.get("spellAt")) * k, PLACE.text * k
@@ -50,6 +65,10 @@ local function drawSpell(t, w, h)
     for _, o in ipairs({ { 1.2, 1.3 }, { -1.2, 0.4 }, { 0, 2.6 } }) do ui.draw_text_px(x - wide + o[1] * k, y + o[2] * k, spell[2], px, 0.03, 0.02, 0.05, (o[2] > 2 and 0.35 or 0.7) * a, 1, 0) end
     ui.draw_text_px(x - wide, y, spell[2], px, 0.96, 0.96, 0.95, a, 1, 0)
     local s = PLACE.icon * (1 + 0.22 * fresh) * k; local ix, iy = x - wide - 6 * k - (PLACE.icon * k + s) / 2, y + px * 0.62 - s / 2
+    local pic = false
+    if host.icon and not (host.wheel and host.wheel()) then local wx, wy, ww, wh = w - (PLACE.right + PLACE.wide) * k, (PLACE.wand + host.get("spellAt")) * k, PLACE.wide * k, PLACE.high * k
+        pic = host.icon("wand_back", wx, wy, ww, wh, 0.05, 0.035, 0.06, 0.95 * a); if pic then host.icon("wand_light", wx, wy, ww, wh, 1, 0.94, 0.85, a) end end
+    if on then drawn = string.format("shown: %s at %d, %d on a screen of %d x %d, %s", spell[2], x - wide, y, w, h, pic and "with the wand" or "without the wand (weapon wheel open, or its picture is missing)") end
     if host.icon and host.icon("back_" .. spell[1], ix, iy, s, s, 0.03, 0.02, 0.05, 0.9 * a) then host.icon("icon_" .. spell[1], ix, iy, s, s, 0.97, 0.97, 0.95, a) end -- without its picture: the name alone
 end
 function Menu.draw()
@@ -76,7 +95,7 @@ function Menu.isOpen() return UI.isOpen() end
 function Menu.name(id) return UI.name(id) end
 function Menu.out(on) -- the wand is in the hand, or no longer
     if on and not Menu.hud.active and not saved.hinted then saved.hinted = true; saveAt = now() + 0.6; UI.started() end -- the main keys: only the very first time
-    Menu.hud.active = on or nil
+    if on and not Menu.hud.active then Menu.outAt = now() end; Menu.hud.active = on or nil
 end
 
 -- ---- settings: each knows its value and how to go to the next one ----
@@ -153,7 +172,7 @@ local QUIET = { 0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1
     0x4D8FB4C1, 0xFDA83190 }
 
 function Menu.tick(call, casting) -- first thing every frame
-    local t = now(); alive = t; if Menu.hud.active and t >= quietAt then quietAt = t + 0.1; quiet = hidden(call, casting) end; local dt = math.clamp(t - at, 1 / 240, 0.1); at = t
+    local t = now(); alive = t; if Menu.hud.active and t >= quietAt then quietAt = t + 0.1; quiet = hidden(call, casting) end; if t >= (Menu.reportAt or 0) then Menu.reportAt = t + 0.5; report(t) end; local dt = math.clamp(t - at, 1 / 240, 0.1); at = t
     off = ask("broom.riding") or ask("broom.menu")
     UI.tick(t, dt, false) -- also while the broom has the controls: holding Backspace must reset these keys too
     if UI.isOpen() and (off or host.blocked()) then UI.close() end -- something happened to you while it was open

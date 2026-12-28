@@ -29,7 +29,7 @@ GTA VI 1.0.2.1 · VODKA · VISE · Keyboard and controller
 - Slams and throws land with dust, a thud and a small camera shake, stronger the harder the hit
 - **Incendio:** a burst of fire that reaches 10 m, or hold it for a stream. People and vehicles catch fire, and so do objects that can burn. It kills within seconds and spreads to people standing right beside. A vehicle you set alight burns from the spot you hit and should become a wreck after about 7 seconds. The ground keeps burning for about 12 seconds
 - **Avada Kedavra:** you know what this one does. It also blows up vehicles and the ground it hits, and throws people standing right beside the victim. No explosion within 8 m of you or during missions
-- **See what you're casting:** with the wand out, the current spell and its icon stand under the weapon icon at the top right
+- **See what you're casting:** with the wand out, a small wand and under it the current spell with its icon show at the top right
 - Spells work on vehicles too. Levioso lifts any of them, Accio pulls up to 6 tonnes. People nearby panic when they see you cast. The mod never sets your wanted level: spells hurt people as a weapon would, and the game decides the rest
 
 ### ⚙️ Made to be easy
@@ -38,6 +38,16 @@ GTA VI 1.0.2.1 · VODKA · VISE · Keyboard and controller
 - **Change any key or controller button** in the game, no files to edit
 - **One installer**, and a clean uninstall
 - **Your GTA VI files stay untouched**
+
+## What's new
+
+**1.0.1**
+- Fixes the wand staying a flashlight, and the broom's water trail missing, after a longer session.
+- The Elder Wand and the current spell now show at the top right whenever the wand is out.
+- Incendio's flames on vehicles are smaller and softer, and lie on the bodywork instead of hanging beside it.
+- Faster broom boost: 45 m/s (162 km/h) instead of 40.
+
+**Coming from 1.0.0?** Download the new zip, extract it into a new folder, close the game and the launcher, and run its **`Install.cmd`** on the same VODKA folder. No need to uninstall first. Your keys and settings stay.
 
 ## Requirements
 
@@ -124,7 +134,7 @@ Want the stick the other way round? Turn on **Controller: flip nose up and down*
 | Hold your target nearer / farther | , / . | D-pad down / up |
 | Spell brightness | Pause | not set |
 
-The spell name and icon at the top right can be turned off with **Current spell on screen** in the Delete menu. **Its height** moves it down.
+The wand, spell name and icon at the top right can be turned off with **Current spell on screen** in the Delete menu. **Its height** moves it down.
 
 Don't want to set Leonida on fire? Turn off **Incendio leaves fire** in the Delete menu. It never leaves fire during missions. Stand back when you cast it: that fire can burn you too.
 
@@ -156,6 +166,10 @@ It's optional, and no characters are included here.
 | **Spells miss** | Watch the dot in the middle of the screen: bright means the spell has a target, dim means nothing is in range |
 
 Still stuck? Open an issue and attach the installer's `install.log` (in the folder you extracted, your Windows user name is left out of it). If the trouble is in the game, add `vise.log`, which is next to `vodka.exe`. Have a quick look before you post `vise.log`, because it can contain folder names from your PC.
+
+## Known issues
+
+- The game can occasionally crash in the graphics driver during heavy spell fights, seen twice after Avada Kedavra. The cause isn't known. Save first, and if it happens, please report it with your `vise.log`, saved before you restart the game. It's next to `vodka.exe`. Look through it for personal folder names before you post it publicly.
 
 ## Good to know
 

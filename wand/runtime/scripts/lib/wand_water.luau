@@ -13,7 +13,8 @@ local LAY = { drag = { sheet = 0.7, foam = 0, mist = 0.8, drops = 0.3 }, fall = 
 
 -- pictures ------------------------------------------------------------------------------------------------------
 local lat = buffer.create(256 * 256) -- a table of chance numbers
-do local s = 12345; for i = 0, 65535 do s = (s * 1103515245 % 2147483648 + 12345) % 2147483648; buffer.writeu8(lat, i, floor(s / 8388608) % 256) end end
+local chance, filled = 12345, 0 -- filled bit by bit after the start: all at once is more than half of the work VISE allows a script while it loads
+local function fill() local s = chance; for i = filled, filled + 4095 do s = (s * 1103515245 % 2147483648 + 12345) % 2147483648; buffer.writeu8(lat, i, floor(s / 8388608) % 256) end; chance = s; filled += 4096 end
 local function noise(x: number, y: number): number -- 0 to 1, smooth
     local xi, yi = floor(x), floor(y); local fx, fy = x - xi, y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy)
     local a, b = (yi % 256) * 256, ((yi + 1) % 256) * 256; local c, d = xi % 256, (xi + 1) % 256; local r = buffer.readu8
@@ -41,8 +42,9 @@ local function picture(c: number, x: number, y: number): (number, number) -- how
     return rim * (0.45 + 0.55 * (noise(ox + x * 4, oy + y * 4) * 0.6 + noise(ox + x * 10, oy + y * 10) * 0.4)), 0.95
 end
 function Water.build(till: number) -- a few points of the pictures; true when all are there
-    local o = out or buffer.create(SIZE * SIZE * 4); out = o; local clock = vise.time.clock
-    while row < SIZE * SIZE do
+    if filled < 65536 then fill(); return false end
+    local o = out or buffer.create(SIZE * SIZE * 4); out = o; local clock = vise.time.clock; local most = row + 1024 -- points a frame, however fast the PC is
+    while row < SIZE * SIZE and row < most do
         for i = row, min(row + 63, SIZE * SIZE - 1) do
             local px, py = i % SIZE, floor(i / SIZE); local c = floor(py / CELL) * 4 + floor(px / CELL)
             local a, l = picture(c, (px % CELL + 0.5) / CELL, (py % CELL + 0.5) / CELL); local g = floor(min(l, 1) * 255 + 0.5)

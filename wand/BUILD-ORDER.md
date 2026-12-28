@@ -42,7 +42,7 @@ Also make these empty folders first: `clips/mods/stream/addon`, `clips/work`, `p
 
 ## Steps
 
-Run each command in the folder named. Steps 1, 3, 4, 5 and 6 don't depend on each other. Step 2 needs step 1.
+Run each command in the folder named. Steps 1, 3, 4, 5 and 6 don't depend on each other. Step 2 needs step 1 and the wand icon from step 5.
 
 ### 1. Spell pictures, in `pictures/converter`
 
@@ -59,7 +59,7 @@ Together 344 pictures.
 | Command | Output |
 |---|---|
 | `python -B sheets12.py` | `pictures/work/sheets/*.npz` |
-| `python -B icons20.py ../icons` | adds the four spell icons to the sheet `one1` |
+| `python -B icons20.py ../icons ../work/sheets ../../icon/made/wand_icon.png` | adds the four spell icons and the wand's own picture to the sheet `one1`. Make `wand_icon.png` first, see step 5 |
 | `python -B packsheets.py` | `pictures/scripts/lib/wand_sheet_*.luau` (13) |
 
 ### 3. Animations, in `clips/converter`
@@ -86,7 +86,7 @@ Run in this order. To start over, delete `built` first.
 | `python -B safe_build.py` | sets the picture density to the value that works in the game |
 | `python -B build_v4.py` | final files in `built/hl_wand_elder/v4-1024/mods`: `.zdr`, `.ztyp` and three `.dgtex` |
 
-The icon for the weapon display, in this folder: `python -B icon/build_icon.py <SK_ElderWand.psk> <T_ElderWand_D.png> <stream_texture.py> <GTA VI folder> <out folder>`. It writes `hl_wand_icon.dgtex`, which goes to `mods/textures`. Without it GTA's flashlight icon stays.
+The icon for the weapon display, in this folder: `python -B icon/build_icon.py <SK_ElderWand.psk> <T_ElderWand_D.png> <stream_texture.py> <GTA VI folder> icon/made`. It writes `wand_icon.png`, which step 2 uses, and `hl_wand_icon.dgtex`, which goes to `mods/textures`. Without it GTA's flashlight icon stays.
 
 ### 6. Script, in `runtime`
 

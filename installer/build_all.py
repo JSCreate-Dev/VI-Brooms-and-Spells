@@ -50,10 +50,19 @@ def build(hogwarts, gta, tools, work, say=print):
     def sounds():
         py(b, "build_sounds.py", b / "sounds-raw", vgm, out / "scripts/broom_sounds")
         py(w, "sounds/make_spell_sounds.py", w / "sounds-raw", vgm, out / "scripts/wand_sounds")
+    def icon():
+        m = w / "model/wand-models"
+        try:  # the wand works without its icon
+            psk = next((m / "all/SK_ElderWand").rglob("*.psk"), None)
+            if not psk: raise RuntimeError("no wand model for the icon")
+            py(w, "icon/build_icon.py", psk, m / "textures/T_ElderWand_D.png", vise / "stream-texture/stream_texture.py", gta, w / "icon/made"); take(w / "icon/made", "hl_wand_icon.dgtex", out / "mods/textures")
+        except RuntimeError as e:
+            (logs / "icon-problem.log").write_text(str(e), encoding="utf-8")
+            with lock: say("  Note: the wand's icon could not be made, so the flashlight's icon stays. Everything else works.\n  " + str(e).strip()[-300:])
     def spells():
         c = w / "pictures/converter"
         for s in ("build_fx.py", "books10.py", "wisps10.py", "sheets12.py"): py(c, s)
-        py(c, "icons20.py", w / "pictures/icons"); py(c, "packsheets.py")
+        png = w / "icon/made/wand_icon.png"; py(c, "icons20.py", w / "pictures/icons", w / "pictures/work/sheets", *([png] if png.is_file() else [])); py(c, "packsheets.py")
         shutil.copytree(w / "pictures/scripts/wand_fx", out / "scripts/wand_fx", dirs_exist_ok=True); take(w / "pictures/scripts/lib", "wand_sheet_*.luau", out / "scripts/lib")
     def casting():
         c = w / "clips/converter"
@@ -63,19 +72,12 @@ def build(hogwarts, gta, tools, work, say=print):
         m = w / "model/wand-models"; shutil.rmtree(m / "built", ignore_errors=True)
         py(m, "build_model.py", "elder"); py(m, "safe_build.py"); py(m, "build_v4.py")
         shutil.copytree(m / "built/hl_wand_elder/v4-1024/mods", out / "mods", dirs_exist_ok=True)
-        try:  # the wand works without its icon
-            psk = next((m / "all/SK_ElderWand").rglob("*.psk"), None)
-            if not psk: raise RuntimeError("no wand model for the icon")
-            py(w, "icon/build_icon.py", psk, m / "textures/T_ElderWand_D.png", vise / "stream-texture/stream_texture.py", gta, w / "icon/made"); take(w / "icon/made", "hl_wand_icon.dgtex", out / "mods/textures")
-        except RuntimeError as e:
-            (logs / "icon-problem.log").write_text(str(e), encoding="utf-8")
-            with lock: say("  Note: the wand's icon could not be made, so the flashlight's icon stays. Everything else works.\n  " + str(e).strip()[-300:])
     def scripts():
         py(w / "runtime", "converter/pack.py"); take(w / "runtime/scripts", "*.luau", out / "scripts"); take(w / "runtime/scripts/lib", "*.luau", out / "scripts/lib"); take(b / "scripts", "*.luau", out / "scripts")
 
     # name, what the player reads, function, steps it needs
     steps = [("exports", "Reading models, moves, pictures and sounds from Hogwarts Legacy", exports, ()), ("donors", "Reading a few files from GTA VI", donors, ()), ("scripts", "Scripts", scripts, ()),
-             ("sounds", "Broom and spell sounds", sounds, ("exports",)), ("spells", "Spell pictures", spells, ("exports",)), ("shapes", "Broom models", shapes, ("exports", "donors")),
+             ("sounds", "Broom and spell sounds", sounds, ("exports",)), ("icon", "Wand icon", icon, ("exports",)), ("spells", "Spell pictures", spells, ("exports", "icon")), ("shapes", "Broom models", shapes, ("exports", "donors")),
              ("pictures", "Broom pictures", pictures, ("shapes",)), ("riding", "Riding moves", riding, ("exports", "donors")), ("casting", "Casting moves", casting, ("exports", "donors")), ("wand", "Elder Wand", wand, ("exports", "donors"))]
     ready = {n: threading.Event() for n, *_ in steps}; count = [0]; errors = []
     def one(name, text, job, needs):

@@ -4,7 +4,7 @@ import argparse, datetime, hashlib, http.client, json, os, pathlib, re, shutil, 
 
 HERE = pathlib.Path(__file__).resolve().parent; APP = HERE.parent.parent  # the unpacked download
 sys.path.insert(0, str(HERE))
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 VISE = dict(version="1.0.1", sha="a9ae6ee1613e7694533bcde234d1968ea126f23f9d5bcb9406055f05698d5cff", folder="VISE-Runner-Bundle-1.0.1-windows-x64",
             url="https://github.com/letilav0/VISE/releases/download/v1.0.1/VISE-Runner-Bundle-1.0.1-windows-x64.zip")
 OPENRAGE = dict(version="0.2.0", sha="0633b85f68acd25ee7643c19adfbb73c0c30a5cf9fac6d1a364e8dc1305926fa",

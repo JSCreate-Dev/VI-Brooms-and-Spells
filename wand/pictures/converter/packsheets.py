@@ -30,7 +30,7 @@ def pack(name):
         k<<=1
     bits=''.join(code[i] for i in q);bits+='0'*(-len(bits)%6);v=np.frombuffer(bits.encode(),'uint8').reshape(-1,6)-48;v=v@np.array([32,16,8,4,2,1]);d=(v+48).astype('uint8').tobytes().decode() # 6 bits a letter: '0' to 'o'
     d=d.replace('\\','p') # the only letter of these that means something in a string
-    more=[m.split(',') for m in z['more']] if 'more' in z.files else [];extra='    more = { '+', '.join(f'{{ "{a}", {x}, {y}, {w} }}' for a,x,y,w in more)+' }, -- small pictures in the free corner: name, place, size\n' if more else ''
+    more=[m.split(',') for m in z['more']] if 'more' in z.files else [];extra='    more = { '+', '.join(f'{{ "{m[0]}", {", ".join(m[1:])} }}' for m in more)+' }, -- small pictures in the free corner: name, place, size\n' if more else ''
     t=f'--!strict\n-- Hogwarts Legacy pictures for the wand, packed by converter/packsheets.py; unpacked by wand_sheets.luau. Not for hand editing.\nreturn {{\n    size = {s.shape[0]}, cell = {int(z["px"])}, grid = {int(z["n"])}, run = {RUN},\n    lut = "{z["lut"].tobytes().hex()}",\n    len = "{"".join("%x"%i for i in L)}",\n    names = {{ '+', '.join(f'{{ "{a}", {b}, {c}, {e}, {f} }}' for a,b,c,e,f in WHAT[name])+f' }},\n{extra}    d = "{d}",\n}}\n'
     (O/f'wand_sheet_{name}.luau').write_text(t,newline='\n');return len(t),len(q)
 if __name__=='__main__':
