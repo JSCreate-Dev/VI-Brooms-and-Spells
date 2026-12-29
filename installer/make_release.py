@@ -28,7 +28,7 @@ one(A.sixng / "sixng.exe", OUT / "tools/sixng.exe"); one(A.sixng / "LICENSE", li
 for f in sorted((REPO / "installer/licenses").iterdir()): one(f, lic / f.name)  # texts the programs do not bring along
 tree(A.vgmstream, OUT / "tools/vgmstream", shutil.ignore_patterns("*.zip")); one(A.vgmstream / "COPYING", lic / "vgmstream-COPYING.txt")
 for d in ("brooms", "gta", "hogwarts", "wand", "vise-tools"): tree(REPO / d, OUT / "app" / d)
-for f in ("install.py", "build_all.py", "vise.ini"): one(REPO / "installer" / f, OUT / "app/installer" / f)
+for f in ("install.py", "build_all.py", "known.json", "vise.ini"): one(REPO / "installer" / f, OUT / "app/installer" / f)
 for f in ("Install.cmd", "Uninstall.cmd"): one(REPO / "installer" / f, OUT / f)
 for f in ("README.md", "LICENSE", "THIRD-PARTY.md"):
     if (REPO / f).is_file(): one(REPO / f, OUT / f)

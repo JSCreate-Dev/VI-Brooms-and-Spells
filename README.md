@@ -2,9 +2,9 @@
 
 # VI Brooms and Spells
 
-**Fly real Hogwarts brooms over Leonida. Draw the Elder Wand. Cast four spells, with more coming soon.**
+**Fly real Hogwarts brooms over Leonida. Draw the Elder Wand. Cast eight spells, on foot or in flight.**
 
-GTA VI 1.0.2.1 · VODKA · VISE · Keyboard and controller
+GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and controller
 
 </div>
 
@@ -19,17 +19,26 @@ GTA VI 1.0.2.1 · VODKA · VISE · Keyboard and controller
 - Hover, cruise, boost, climb, dive and barrel roll with the real riding moves
 - Wind, boost and turning sounds that follow your speed
 - Fly low over water and you leave a wake behind you, over ground you raise dust
-- Crash into a wall at full boost and you will come off
+- **Harder braking and drifting:** brake hard, and turn while braking to drift
+- **Call your broom:** hold the get-on button and it comes to you, even while you're falling
+- Crash at speed and you're thrown off, hurt but alive. Turn it down or off in the menu
 - Your grip lines up on every broom by itself
+- **Smoke flight:** turn yourself into a trail of black smoke while you fly. Press **Page Down** to switch it on or off. It works with every broom and hides it
 
 ### 🪄 Wand and spells
+- **Cast from the broom:** take out the wand in flight and use your spells. Hold Incendio to pour fire on what you fly past, or tow people and vehicles with Levioso and Accio
 - **The Elder Wand**, drawn, held and aimed the Hogwarts way
 - **Levioso:** throw people up into the air and slam them down, from up to 60 m away. Hold it to carry them around, swing and let go to fling them
 - **Accio:** yank people towards you from up to 60 m away. Hold it to keep them in front of you, let go to hurl them where you aim
 - Slams and throws land with dust, a thud and a small camera shake, stronger the harder the hit
 - **Incendio:** a burst of fire that reaches 10 m, or hold it for a stream. People and vehicles catch fire, and so do objects that can burn. It kills within seconds and spreads to people standing right beside. A vehicle you set alight burns from the spot you hit and should become a wreck after about 7 seconds. The ground keeps burning for about 12 seconds
 - **Avada Kedavra:** you know what this one does. It also blows up vehicles and the ground it hits, and throws people standing right beside the victim. No explosion within 8 m of you or during missions
-- **See what you're casting:** with the wand out, a small wand and under it the current spell with its icon show at the top right
+- **Depulso:** shoves people about 12 m away. Vehicles and loose objects get pushed too
+- **Stupefy:** knocks people out for 8 to 10 seconds
+- **Confringo:** a fiery blast that throws people, sets them on fire and explodes on walls and vehicles
+- **Expelliarmus:** disarms people and knocks them back
+- **Spells hit what's in the way:** they stop at walls and vehicles, and they work on loose objects too
+- **See what you're casting:** with the wand out, the wand, the current spell and its colored symbol show at the top right
 - Spells work on vehicles too. Levioso lifts any of them, Accio pulls up to 6 tonnes. People nearby panic when they see you cast. The mod never sets your wanted level: spells hurt people as a weapon would, and the game decides the rest
 
 ### ⚙️ Made to be easy
@@ -41,13 +50,28 @@ GTA VI 1.0.2.1 · VODKA · VISE · Keyboard and controller
 
 ## What's new
 
+**1.0.2**
+
+1.0.2 adds four new spells (Depulso, Confringo, Expelliarmus and Stupefy), lets you cast from the broom, and brings smoke flight: turn into black smoke on any broom. You can call your broom to you, drift it, and get thrown off properly in a crash. Spells now stop at walls and vehicles instead of passing through them, and they work on loose objects too. The installer also works with Tequila and Vodka Continued.
+
+- **Cast from the broom.** Take out the wand in flight and use your spells. Hold Incendio to pour fire on what you fly past, or tow people and vehicles with Levioso and Accio.
+- **Four new spells.** Depulso shoves people about 12 m. Stupefy knocks them out for 8 to 10 seconds. Confringo is a fiery blast. Expelliarmus disarms.
+- **Smoke flight.** Press Page Down while you fly and you turn into a trail of black smoke.
+- **Spells hit what's in the way.** They stop at walls and vehicles, and they work on loose objects too.
+- **Call your broom.** Hold the get-on button and it comes to you, even while you're falling.
+- **Harder braking and drifting** on the broom.
+- **Crashes throw you off the broom.** You get hurt but survive, and you can turn it down or off in the menu.
+- **Colored spell symbols** at the top right.
+- The broom's sounds are now always on. N no longer switches them.
+- **Tequila and Vodka Continued:** the installer now accepts both, next to VODKA. This version was played in Vodka Continued 1.1.3. In Tequila 0.8.1 and VODKA only the installing was tested.
+
+**Coming from an older version?** Download the new zip, extract it into a new folder, close the game and the launcher, and run its **`Install.cmd`** on the same folder as before. No need to uninstall first. Your keys and settings stay.
+
 **1.0.1**
 - Fixes the wand staying a flashlight, and the broom's water trail missing, after a longer session.
 - The Elder Wand and the current spell now show at the top right whenever the wand is out.
 - Incendio's flames on vehicles are smaller and softer, and lie on the bodywork instead of hanging beside it.
 - Faster broom boost: 45 m/s (162 km/h) instead of 40.
-
-**Coming from 1.0.0?** Download the new zip, extract it into a new folder, close the game and the launcher, and run its **`Install.cmd`** on the same VODKA folder. No need to uninstall first. Your keys and settings stay.
 
 ## Requirements
 
@@ -55,8 +79,8 @@ GTA VI 1.0.2.1 · VODKA · VISE · Keyboard and controller
 |---|---|
 | **GTA VI, version 1.0.2.1** | Your own copy. Other versions will not work |
 | **Hogwarts Legacy (PC)** | Your own copy, installed. The installer stops without it |
-| **VODKA** | Make sure GTA VI runs with it before you install |
-| Windows 10 or 11, 64-bit | With the [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). VODKA needs it too, so you most likely have it |
+| **One of these to run it** | **VODKA**, **Tequila 0.8.1** or **Vodka Continued 1.1.3**. Use its normal version: the experimental "native" one doesn't load this mod |
+| Windows 10 or 11, 64-bit | With the [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). The game needs it too, so you most likely have it |
 | Internet connection | For the install only: VISE, OpenRage, and two small unpacking libraries for reading Hogwarts Legacy |
 | About 3 GB free space | Most of it is only used during the install and freed again afterwards |
 
@@ -69,13 +93,16 @@ GTA VI 1.0.2.1 · VODKA · VISE · Keyboard and controller
 
 ## Installation
 
-1. Start GTA VI with VODKA at least once, so you know it runs. Then **close the game and the launcher**.
-2. Download the latest zip from [**Releases**](../../releases/latest) (not the green "Code" button, which has only the source) and extract it. Anywhere works, but keep the path short. Inside your VODKA folder is easiest, because the installer finds that folder by itself.
+> ### ⚠️ Did other mods edit your GTA VI files?
+> Start from a GTA VI 1.0.2.1 folder with its **original files**. Tequila and Vodka Continued check the game's archives and stop with **"Corrupted or truncated .rpf archive"** if another mod edited them. This mod never changes those files.
+
+1. **Start the game once without mods.** In the launcher of VODKA, Tequila or Vodka Continued, choose your own unmodified GTA VI 1.0.2.1 folder and start the game. When you know it runs, **close the game and the launcher**.
+2. Download the latest zip from [**Releases**](../../releases/latest) (not the green "Code" button, which has only the source) and extract it. Anywhere works, but keep the path short. Inside or next to the folder of VODKA, Tequila or Vodka Continued is easiest, because the installer finds it there by itself.
 3. Open the extracted folder and double-click **`Install.cmd`**.
 4. It shows where it found Hogwarts Legacy and GTA VI. Press Enter if that's right, or choose another folder. This works for Steam and Epic.
-5. It shows the VODKA folder it wants to install into. **Check it**, then type `y`. If you have more than one, it lists them all and you choose.
+5. It shows the folder it wants to install into: the one with `vodka.exe`, `tequila.exe` or `vodka-continued.exe`, not your game folder. **Check it**, then type `y`. If you have more than one, it lists them all and you choose. To use the mod in several of them, run `Install.cmd` once for each.
 6. Type `y` to start. It builds the brooms, wand, moves and sounds from your Hogwarts Legacy, so it takes about 5 to 15 minutes. If it gets interrupted, start it again and it carries on.
-7. When it says **Done**, start the game with VODKA.
+7. When it says **Done**, start the game from the same launcher and play.
 
 > **Windows shows a warning?** Windows warns about most files that come from the internet and aren't signed. If you see **"Windows protected your PC"**, click **More info**, then **Run anyway**. If you see **"The publisher could not be verified"**, click **Run**. Only do this if you downloaded the zip from this page.
 
@@ -89,7 +116,7 @@ Close the game and double-click **`Uninstall.cmd`**. It removes only what this m
 
 ## Controls
 
-Everything below can be changed in the game: press **F6** for the broom menu or **Delete** for the wand menu, then open **Keys**. Pick a line, press Enter (A on a controller) and press the key, mouse button, controller button or stick direction you want. If something else was using it, the two swap.
+Everything below, except the smoke key, can be changed in the game: press **F6** for the broom menu or **Delete** for the wand menu, then open **Keys**. Pick a line, press Enter (A on a controller) and press the key, mouse button, controller button or stick direction you want. If something else was using it, the two swap.
 
 Looking around and aiming use GTA's own controls, so change those in the game's settings. The buttons that move around inside the menus can be changed too.
 
@@ -105,21 +132,23 @@ On a controller the broom flies like a plane in the game: throttle on the trigge
 |---|---|---|
 | Get on / get off | F1 | LB + D-pad left |
 | Get off, while riding | F1 | Y |
+| Call the broom, also while falling | hold F1 | hold LB + D-pad left |
 | **Menu** | **F6** | **LB + D-pad down** |
 | Next broom, while riding | R | RB |
 | Fly forward / throttle | W | RT |
-| Slow down / back | S | LT |
+| Brake hard / back | S | LT |
+| Drift | S + A / D | LT + left stick |
 | Turn left / right | A / D + mouse | Left stick |
 | Climb / dive | Space / Ctrl | Left stick back / forward |
 | Rudder left / right | not set | X / B |
 | Boost | Shift | A |
 | Barrel roll | Q / E | LB + left stick left / right |
 | Unlimited boost | B | LB + A |
-| Broom sounds | N | LB + B |
 | Camera on / off, distance | K, L | LB + Y, LB + X |
+| Smoke flight on / off | Page Down (fixed) | not set |
 | Adjust your grip | F2 | LB + right stick click |
 
-Want the stick the other way round? Turn on **Controller: flip nose up and down** in the F6 menu. **Spray and dust when flying low** can be switched off there too.
+Want the stick the other way round? Turn on **Controller: flip nose up and down** in the F6 menu. **Spray and dust when flying low** can be switched off there too, and so can **Hold the button to call the broom**. **Crashes** can be full, light, off, or "full, can kill".
 
 ### Wand
 
@@ -130,11 +159,25 @@ Want the stick the other way round? Turn on **Controller: flip nose up and down*
 | Cast | Left mouse | RT |
 | Keep a spell going | hold left mouse | hold RT |
 | Next spell | End | LB + X |
+| Next / previous spell while aiming | right / left arrow | tap D-pad right / left |
 | **Menu** | **Delete** | **LB + Y** |
 | Hold your target nearer / farther | , / . | D-pad down / up |
 | Spell brightness | Pause | not set |
 
+**On the broom:**
+
+| | Keyboard | Controller |
+|---|---|---|
+| Aim | hold right mouse | hold LB |
+| Cast | left mouse | RT |
+| Fire stream, towing | hold left mouse | hold RT |
+| Change spell | right / left arrow | D-pad right / left |
+
+You can't cast in smoke flight or during a roll. **Wand on the broom**, **Fire stream from the broom** and **Towing from the broom** can be switched off in the Delete menu.
+
 The wand, spell name and icon at the top right can be turned off with **Current spell on screen** in the Delete menu. **Its height** moves it down.
+
+**Stupefy knocks people out** in the Delete menu: turn it off and people only flinch.
 
 Don't want to set Leonida on fire? Turn off **Incendio leaves fire** in the Delete menu. It never leaves fire during missions. Stand back when you cast it: that fire can burn you too.
 
@@ -153,23 +196,26 @@ It's optional, and no characters are included here.
 | **The installer says Hogwarts Legacy is missing** | Check that it's fully installed, then point the installer at the folder that contains `Phoenix` |
 | **The installer says the Visual C++ runtime is missing** | Install it from [Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe), then start the installer again |
 | **"Some files of this download are missing"** | Your antivirus probably took one away. Look in its history, then extract the whole zip again into a new folder |
-| **"Windows does not let me write in this folder"** | Move your VODKA folder out of Program Files, for example to `C:\Games`. Also check your antivirus for "controlled folder access" |
+| **"Windows does not let me write in this folder"** | Move the folder you install into out of Program Files, for example to `C:\Games`. Also check your antivirus for "controlled folder access" |
 | **A download fails** | Check your connection. A proxy, VPN or antivirus may block github.com. Then start the installer again |
 | **The installer was closed or stopped halfway** | Start `Install.cmd` again and it finishes. Or start `Uninstall.cmd` to go back |
 | **The installer says GTA VI is the wrong version** | Only 1.0.2.1 works |
 | **"Another mod already brings its own version of a game file"** | Two mods want to change `am_electronics.ztyp`. For now only one of them can be installed |
-| **"Close the game and the VODKA launcher first"** | Close GTA VI and the VODKA launcher, then run it again |
-| **The game closes within seconds** | Try it without this mod. If it still closes, your GTA VI files were changed by another mod. Put the original files back, or use the VODKA folder that mod was set up for |
-| **Nothing happens when I press F1** | Get out of your vehicle and give it 20 seconds after loading a save. Still nothing? Look in `vise.log`, next to `vodka.exe`, for lines starting with `broom:` |
+| **"Close the game and its launcher first"** | Close GTA VI and the launchers of VODKA, Tequila and Vodka Continued, then run it again |
+| **"Corrupted or truncated .rpf archive"** | Another mod edited your GTA VI files. Choose a GTA VI folder with the original files in the launcher |
+| **The installer finds files it does not know** | An older or test version was copied in by hand. Go on to keep a copy that Uninstall puts back, or stop and delete those files first |
+| **The game closes within seconds** | Try it without this mod. If it still closes, your GTA VI files were changed by another mod. Put the original files back, or use the folder that mod was set up for |
+| **Nothing happens when I press F1** | Get out of your vehicle and give it 20 seconds after loading a save. Still nothing? Look in `vise.log`, in the folder you installed into, for lines starting with `broom:` |
 | **A key does two things** | Another mod uses it too. Press F6 or Delete, open **Keys** and pick another |
 | **My character turned back into Jason** | Vice Peds does that when the game saves. Pick your character again |
 | **Spells miss** | Watch the dot in the middle of the screen: bright means the spell has a target, dim means nothing is in range |
 
-Still stuck? Open an issue and attach the installer's `install.log` (in the folder you extracted, your Windows user name is left out of it). If the trouble is in the game, add `vise.log`, which is next to `vodka.exe`. Have a quick look before you post `vise.log`, because it can contain folder names from your PC.
+Still stuck? Open an issue and attach the installer's `install.log` (in the folder you extracted, your Windows user name is left out of it). If the trouble is in the game, add `vise.log`, which is in the folder you installed into. Have a quick look before you post `vise.log`, because it can contain folder names from your PC.
 
 ## Known issues
 
-- The game can occasionally crash in the graphics driver during heavy spell fights, seen twice after Avada Kedavra. The cause isn't known. Save first, and if it happens, please report it with your `vise.log`, saved before you restart the game. It's next to `vodka.exe`. Look through it for personal folder names before you post it publicly.
+- Aiming Incendio from the broom still needs work.
+- The game can occasionally crash in the graphics driver during heavy spell fights, seen twice after Avada Kedavra. It also happened once about 20 seconds after loading, with nothing cast. This is rare, and the cause isn't known. Save first, and if it happens, please report it with your `vise.log`, saved before you restart the game. It's in the folder you installed into. Look through it for personal folder names before you post it publicly.
 
 ## Good to know
 

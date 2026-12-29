@@ -1,11 +1,12 @@
-"""The wand in GTA's weapon display, top right: your own Hogwarts Elder Wand, drawn the way GTA draws its icons, in the place of the flashlight's picture.
+"""The wand in GTA's weapon wheel and in GTA's weapon display at the top right (two pictures: GTA keeps a second, mirrored one for the weapon in the hand): your own Hogwarts Elder Wand, drawn the way GTA draws its icons, in the place of the flashlight's picture.
   python -B build_icon.py <SK_ElderWand.psk> <T_ElderWand_D.png> <stream_texture.py> <GTA VI folder> <out folder>
-Writes <out>/wand_icon.png and <out>/hl_wand_icon.dgtex (goes to mods/textures). GTA's folder is only read. Needs numpy and Pillow.
+Writes <out>/wand_icon.png, <out>/wand_hand.png, <out>/hl_wand_icon.dgtex and <out>/hl_wand_hand.dgtex (the two .dgtex go to mods/textures). GTA's folder is only read. Needs numpy and Pillow.
 Every flashlight in the game shows the wand while that file is there; without the file GTA's own picture is back."""
 import sys, struct, pathlib, subprocess, hashlib; sys.dont_write_bytecode = True
 import numpy as np
 from PIL import Image, ImageFilter
 KEY = 0xC4BD3E5E103C3920  # weaponspec_tool_flashlight_default, 256x256, in data/ttdb/ui/ttdb_ui.ttpf
+HAND = 0xC1D522E6F7867F75 # weaponspec_tool_flashlight_default_active, 512x64, same file: the weapon in the hand, at the top right, pointing left
 S = 8; N = 256            # drawn 8 times as large
 X0, X1, MIDDLE = 28, 234, 127.5  # where GTA's own flashlight lies in its picture
 
@@ -47,8 +48,10 @@ def grow(m, r): # r in pixels of the finished picture
 def small(a): return a.reshape(N, S, N, S, -1).mean((1, 3))
 
 THICK = 1.9  # a wand is thinner than a flashlight: a little stouter, so it can be read at 90 pixels
-def picture(shape, colour):
-    p, uv, f, nm = psk(shape); p, nm = lay(p, nm); tex = np.asarray(Image.open(colour).convert("RGB").resize((1024, 1024), Image.BOX), float) / 255
+def picture(shape, colour, left=False):
+    p, uv, f, nm = psk(shape); p, nm = lay(p, nm)
+    if left: p, nm = p * [-1, 1, -1], nm * [-1, 1, -1] # turned round: tip left, handle right, still seen from its lit side
+    tex = np.asarray(Image.open(colour).convert("RGB").resize((1024, 1024), Image.BOX), float) / 255
     on, C, M = draw(p, uv, f, nm, tex); M /= np.maximum(np.linalg.norm(M, axis=2, keepdims=True), 1e-9)
     light = np.array([-.25, .72, .65]); light /= np.linalg.norm(light); face = np.clip(M @ light, 0, 1)
     L = C @ [.2126, .7152, .0722]; lo, hi = np.quantile(L[on], (.03, .97)); L = np.clip((L - lo) / (hi - lo), 0, 1); tone = .17 + .34 * face + .30 * face * L + .12 * L  # its own relief and grain in GTA's greys
@@ -64,7 +67,9 @@ def picture(shape, colour):
 if __name__ == "__main__":
     if len(sys.argv) != 6: sys.exit(__doc__)
     shape, colour, tool, gta, out = map(pathlib.Path, sys.argv[1:]); out.mkdir(parents=True, exist_ok=True)
-    im = picture(shape, colour); im.save(out / "wand_icon.png")
-    r = subprocess.run([sys.executable, "-I", "-B", str(tool), "replace", "--pool", str(gta / "data/ttdb/ui/ttdb_ui.ttpf"), "--key", f"0x{KEY:016X}", "--png", str(out / "wand_icon.png"), "--out", str(out / "hl_wand_icon.dgtex")], capture_output=True, text=True)
-    if r.returncode: sys.exit(r.stdout + r.stderr)
-    for f in ("wand_icon.png", "hl_wand_icon.dgtex"): print(f, (out / f).stat().st_size, hashlib.sha256((out / f).read_bytes()).hexdigest())
+    picture(shape, colour).save(out / "wand_icon.png")
+    N, S, X0, X1, MIDDLE, THICK = 512, 6, 191, 505, 31, 2.1; picture(shape, colour, True).crop((0, 0, 512, 64)).save(out / "wand_hand.png") # GTA's flashlight there: 298 to 505 across, 12 to 50 down
+    for key, png, tex in ((KEY, "wand_icon.png", "hl_wand_icon.dgtex"), (HAND, "wand_hand.png", "hl_wand_hand.dgtex")):
+        r = subprocess.run([sys.executable, "-I", "-B", str(tool), "replace", "--pool", str(gta / "data/ttdb/ui/ttdb_ui.ttpf"), "--key", f"0x{key:016X}", "--png", str(out / png), "--out", str(out / tex)], capture_output=True, text=True)
+        if r.returncode: sys.exit(r.stdout + r.stderr)
+    for f in ("wand_icon.png", "wand_hand.png", "hl_wand_icon.dgtex", "hl_wand_hand.dgtex"): print(f, (out / f).stat().st_size, hashlib.sha256((out / f).read_bytes()).hexdigest())

@@ -11,6 +11,10 @@ local WHAT = {
     levioso = { cast = { "stare", 20, 8, 3 }, hit = { "danger", 22, 8, 0 }, hold = { "danger", 22, 8, 0 }, car = { "danger", 32, 15, 0 } },
     accio = { cast = { "stare", 18, 8, 3 }, hit = { "danger", 22, 8, 0 }, hold = { "danger", 22, 8, 0 }, car = { "danger", 30, 15, 0 } },
     incendio = { cast = { "danger", 32, 18, 0 }, hit = { "fire", 45, 25, 4 }, hold = { "fire", 40, 20, 3 }, car = { "fire", 50, 25, 4 } },
+    depulso = { cast = { "stare", 20, 10, 3 }, hit = { "danger", 30, 12, 0 }, hold = { "danger", 22, 8, 0 }, car = { "danger", 40, 25, 0 } },
+    stupefy = { cast = { "stare", 18, 8, 3 }, hit = { "danger", 22, 8, 0 }, hold = { "danger", 22, 8, 0 }, car = { "stare", 20, 10, 3 } },
+    confringo = { cast = { "danger", 32, 20, 0 }, hit = { "fire", 50, 35, 4 }, hold = { "fire", 40, 20, 3 }, car = { "blast", 60, 60, -1 } },
+    expelliarmus = { cast = { "stare", 20, 10, 3 }, hit = { "danger", 25, 10, 0 }, hold = { "danger", 22, 8, 0 }, car = { "stare", 20, 10, 3 } },
     avada = { cast = { "danger", 35, 25, 0 }, hit = { "danger", 50, 35, 0 }, hold = { "danger", 40, 20, 0 }, car = { "blast", 70, 70, -1 } },
 } :: { [string]: { [string]: { any } } }
 local LEAST, HOLD, SAMPLES = 6, 2.5, 3 -- m: a smaller circle is not worth an event; s between events while a spell is held; polls at once

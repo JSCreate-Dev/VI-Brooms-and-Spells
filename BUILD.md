@@ -17,7 +17,7 @@ Then run:
 python -B installer/build_all.py <Hogwarts Legacy folder> <GTA VI folder> <tools folder> <work folder>
 ```
 
-It takes about 6 minutes on a fast PC. The finished files are in `<work folder>/out`, laid out like the VODKA folder. Every step keeps a log in `<work folder>/logs`. If it stops, run it again: finished steps are skipped. To redo one step, delete its file in `<work folder>/done`.
+It takes about 6 minutes on a fast PC. The finished files are in `<work folder>/out`, laid out like the folder to install into. Every step keeps a log in `<work folder>/logs`. If it stops, run it again: finished steps are skipped. To redo one step, delete its file in `<work folder>/done`.
 
 | Step | Script | Makes |
 |---|---|---|
@@ -26,7 +26,8 @@ It takes about 6 minutes on a fast PC. The finished files are in `<work folder>/
 | shapes | `brooms/build_brooms.py`, `build_house.py`, `build_list.py` | 7 brooms, 7 chips, 15 ribbon pieces and the prop list `am_electronics.ztyp` |
 | pictures | `brooms/build_pictures.py` | 7 broom pictures |
 | riding | `brooms/build_clips.py` | 58 riding moves |
-| sounds | `brooms/build_sounds.py`, `wand/sounds/make_spell_sounds.py` | 19 broom and 22 spell sounds, plus 2 thuds of our own (`wand/sounds/make_thuds.py`) |
+| smoke | `brooms/build_smoke_clips.py` | 4 smoke flight moves |
+| sounds | `brooms/build_sounds.py`, `wand/sounds/make_spell_sounds.py`, `make_next_sounds.py` | 20 broom and 51 spell sounds, plus 2 thuds of our own (`wand/sounds/make_thuds.py`) |
 | spells, casting, wand, scripts | see [wand/BUILD-ORDER.md](wand/BUILD-ORDER.md) | spell pictures, casting moves, the Elder Wand, the scripts |
 
 **What the chips are:** each broom borrows a picture place that the game only keeps loaded while a prop using it is near. A chip is a speck too small to see that uses the same place, so the broom's picture stays sharp while you ride.

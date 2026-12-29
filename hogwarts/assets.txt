@@ -138,6 +138,10 @@ anim	Phoenix/Content/Animation/Human/Hu_Broom_Dismount_2Jog_anm	brooms/animation
 anim	Phoenix/Content/Animation/Human/Hu_Broom_Dismount_JumpAir_anm	brooms/animations
 anim	Phoenix/Content/Animation/Human/Hu_Broom_Dismount_Dive_anm	brooms/animations
 
+# Brooms: smoke flight
+anim	Phoenix/Content/Animation/Human/Ghosts/Ghost_M/GhstM_BM_Float_Loop_Fwd_anm	brooms/animations
+anim	Phoenix/Content/Animation/Creatures/Dementor/Dem_Gliding_Loop_anm	brooms/animations
+
 # Brooms: turns, hits, crashes and idle moves
 anim	Phoenix/Content/Animation/Human/Hu_BroomSpline_Fly_Fast_BarrelRoll_Lft_anm	brooms/animations
 anim	Phoenix/Content/Animation/Human/Hu_BroomSpline_Fly_Fast_BarrelRoll_Rht_anm	brooms/animations
@@ -226,3 +230,78 @@ wem	Phoenix/Content/WwiseAudio/windows/btt_hoverbroom_akb.bnk#49588465	brooms/so
 wem	Phoenix/Content/WwiseAudio/windows/btt_hoverbroom_akb.bnk#537753931	brooms/sounds-raw
 wem	Phoenix/Content/WwiseAudio/windows/btt_hoverbroom_akb.bnk#802519570	brooms/sounds-raw
 wem	Phoenix/Content/WwiseAudio/windows/btt_hoverbroom_akb.bnk#140277022	brooms/sounds-raw
+
+# Wand: icons of the four newer spells
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_depulso	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_stupefy	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_confringo	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_Expelliarmus	wand/pictures/icons
+
+# Wand: pictures of the four newer spells (Flare01_D and Wisps_D are also used and are already on the list)
+tex	Phoenix/Content/VFX/Textures/Noises/VFX_T_Noise05_D	wand/next-four/textures
+tex	Phoenix/Content/VFX/Textures/Gradients/VFX_T_Circle_Sphere_D	wand/next-four/textures
+tex	Phoenix/Content/VFX/Textures/Noises/VFX_T_NoiseCaustics02_D	wand/next-four/textures
+tex	Phoenix/Content/VFX/Textures/VFX_T_Magic_Web_White_wisp_D	wand/next-four/textures
+tex	Phoenix/Content/VFX/Textures/VFX_T_WarpedRing_D	wand/next-four/textures
+tex	Phoenix/Content/VFX/Textures/VFX_T_smoke2_D	wand/next-four/textures
+tex	Phoenix/Content/VFX/Textures/Flipbooks/VFX_T_WispyMagic_D	wand/next-four/textures
+tex	Phoenix/Content/VFX/Textures/Flares/VFX_T_Flare_Blue02_D	wand/next-four/textures
+tex	Phoenix/Content/VFX/Particles/Magic/Stupify/Demo_Textures/VFX_T_Stupify_Wisp_010_D	wand/next-four/textures
+
+# Wand: what the people you hit do
+anim	Phoenix/Content/Animation/Human/Hu_Rct_KnckBck_Start_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Send_Bwd_Tumble_Loop_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Send_Bwd_Tumble_Loop_02_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_Hitch_Bwd_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_KnckDn_Hvy_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_KnckDn_Fwd_Hvy_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_KnckDn_Hvy_Splat_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_KnckDn_Fwd_Hvy_Splat_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_Stumble_Bwd_Disarmed_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_Stumble_Bwd_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_Wand_PickUp_anm	wand/clips/source
+
+# Wand: sounds of the four newer spells
+wem	Phoenix/Content/WwiseAudio/windows/spells_expelliarmus_akb.bnk#10335155	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#15021992	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_stupefy_akb.bnk#18741705	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/29823116.wem	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_stupefy_akb.bnk#132378569	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expelliarmus_akb.bnk#349925104	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#357573326	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_depulso_akb.bnk#421766226	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#430158250	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#466261528	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_wand_doppler_akb.bnk#498258066	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_stupefy_akb.bnk#516428893	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expelliarmus_akb.bnk#556846388	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_depulso_akb.bnk#564712633	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_depulso_akb.bnk#591204781	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expelliarmus_akb.bnk#595873189	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_depulso_akb.bnk#752355092	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_stupefy_akb.bnk#760267955	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_stupefy_akb.bnk#768619034	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_stupefy_akb.bnk#816070181	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expelliarmus_akb.bnk#824972279	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expelliarmus_akb.bnk#834523886	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_finite_akb.bnk#844552893	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_stupefy_akb.bnk#859921039	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_depulso_akb.bnk#900983557	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_depulso_akb.bnk#924872790	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_depulso_akb.bnk#968454259	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#973475377	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expelliarmus_akb.bnk#1040088057	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_depulso_akb.bnk#1041118922	wand/sounds-raw
+
+# Wand: spell words, male then female: Stupefy, Confringo, Depulso, Expelliarmus
+raw	Phoenix/Content/WwiseAudio/windows/en-us/363419286.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/328707962.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/438771299.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/49705785.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/701421980.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/506632400.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/200180193.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/82631989.wem	wand/sounds-raw
+
+# Brooms: the sound of the called broom
+wem	Phoenix/Content/WwiseAudio/windows/btt_hoverbroom_akb.bnk#606874062	brooms/sounds-raw

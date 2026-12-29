@@ -1,4 +1,4 @@
--- Broom Flight v0.15.1 for GTA VI (VISE Luau).
+-- Broom Flight v0.18.0 for GTA VI (VISE Luau).
 -- Flight feel modelled on open-world broom flying: hover in place, fly where the camera looks, climb / dive, boost that drains and refills.
 -- Moves the player the way GTA-6-Webshooters by dreddsy does: he rides a hidden "carrier" object that the script moves each frame.
 -- Licence: GPL-3.0. The brooms, riding moves and sounds are not part of the source: the installer makes them from your own Hogwarts Legacy.
@@ -20,8 +20,7 @@ local CFG = {
     pitchMax = 30,      -- degrees of nose up / down
     seatUp = 0.0,       -- player height on the carrier (m), tune if he floats or sinks
     landSpeed = 4,      -- below this speed, touching the ground ends the flight
-    knockOff = 28,      -- m/s straight into something that throws you off; only a boost is that fast (0 = never)
-    carThrow = 15,      -- m/s of a vehicle driving into you that throws you off, 54 km/h (0 = never)
+    carThrow = 15,      -- m/s of a vehicle driving into you that throws you off, 54 km/h
 }
 -- Steering: A / D (left stick) turn the broom, the mouse (right stick) aims it, speed is kept through turns.
 -- One row per flight stage, as Hogwarts Legacy splits hover / fast flight / boost.
@@ -35,6 +34,10 @@ local STEER = {
     boost = { turn = 62,  react = 3,   grip = 3.5 },
     release = 1.6,      -- the turn stops this much faster than it starts
     slide = 5,          -- m/s sideways at most (Hogwarts' own limit)
+    halt = 26,          -- m/s2 with the brake held: from boost to a stop in under two seconds, from cruise in 0.7. Works with W or boost still held
+    rear = 26,          -- degrees the nose comes up while braking hard
+    -- brake drift: brake and turn at speed. The nose swings round, the broom slides on; let go of the brake and it shoots out along the nose
+    drift = { turn = 135, react = 6, grip = 1.0, from = 7, till = 4.5, brake = 6, slide = 26, bank = 1.5, out = 0.9, kick = 2.8 }, -- brake: and 0.08 more for every m/s
     mouse = 5,          -- how eagerly the nose chases the mouse aim (1/s)
     mouseMax = 1.7,     -- mouse may turn this much faster than the keys
     bank = 42,          -- degrees of roll in the hardest turn
@@ -54,7 +57,7 @@ local PLANE = {
     show = 45,          -- steepest the rider is drawn
     rudder = 32,        -- degrees a second
     coast = 1.4,        -- m/s2 lost with the throttle closed
-    brake = 16,         -- m/s2 with the left trigger fully in
+    brake = 26,         -- m/s2 with the left trigger fully in
     hover = 7,          -- m/s
     slope = 0.3,        -- how much a dive speeds it up and a climb slows it down
     camera = 7,         -- how closely the camera follows the nose (1/s)
@@ -81,7 +84,6 @@ local UI = require("hogwarts_ui")({ -- keys, menu and everything on screen; thes
     { id = "camera", label = "Flight camera on / off", key = "K", pad = "LB+Y" },
     { id = "distance", label = "Camera distance", key = "L", pad = "LB+X" },
     { id = "endless", label = "Unlimited boost on / off", key = "B", pad = "LB+A" },
-    { id = "sound", label = "Broom sounds on / off", key = "N", pad = "LB+B" },
     { id = "tune", label = "Adjust your grip", key = "F2", pad = "LB+RS" },
 })
 local failed = {}
@@ -121,6 +123,8 @@ local function ray(a, b, ped)
     return p, n, len(add(p, a, -1)), buffer.readstring(bEnt, 0, 16)
 end
 local NOBODY = string.rep("\0", 16)
+local Wand: any = { askAt = -9, k = 0, spare = 0, towAt = -9 } -- the wand script aims from the broom: on, course (the way he keeps flying), k: 0..1 how far the right hand is off the handle
+function Wand.tows(e) return e ~= nil and e == Wand.tow and now() - Wand.towAt < 0.5 end
 local function carSpeed(e) -- velocity of the vehicle a ray hit; nil for everything else
     if not e or e == NOBODY or not call("ENTITY::DOES_ENTITY_EXIST", "h->b", e) or not call("ENTITY::IS_ENTITY_A_VEHICLE", "h->b", e) then return nil end
     local x, y, z = call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", e, -1)
@@ -138,7 +142,7 @@ local function camera()
 end
 
 -- ---- aim: gameplay camera (mouse) + what A / D turned ----
-local Aim = { off = 0 }
+local Aim = { off = 0, low = 0 }
 local function wrap(a) a = (a + math.pi) % (2 * math.pi) - math.pi; return a end
 local LOOK = { 0xA987235F, 0xD2047988 } -- INPUT_LOOK_LR, INPUT_LOOK_UD
 local function looking()
@@ -158,7 +162,11 @@ local function aimTick()
     if look then Aim.lookAt = now(); if math.abs(moved) > 0.0005 then Aim.proven = true end end
     if Aim.proven and now() - (Aim.lookAt or -9) > 0.25 then Aim.off = wrap(Aim.off - moved) end
     Aim.tilt = (Aim.tilt or 0) * 0.94 -- left over from flying with the controller, fades out
-    Aim.cam = rz; Aim.rx = rx; Aim.pitch = rx + Aim.tilt; Aim.yaw = wrap(rz + Aim.off)
+    if Aim.low ~= 0 then -- goes again only while he moves the view that way himself, so nothing ever moves by itself
+        local d = rx - (Aim.rx or rx); if d * Aim.low < 0 then Aim.low = math.sign(Aim.low) * math.max(0, math.abs(Aim.low) - math.abs(d) * 0.7)
+        elseif look and math.abs(d) < 1e-5 and math.abs(call("PAD::GET_CONTROL_NORMAL", "i32,u32->f32", 0, LOOK[2]) or 0) > 0.05 then Aim.low *= 0.96 end -- the game's camera is at its end
+    end
+    Aim.cam = rz; Aim.rx = rx; Aim.pitch = math.clamp(rx + Aim.tilt + Aim.low, -1.4, 1.4); Aim.yaw = wrap(rz + Aim.off)
     return true
 end
 local function aimVectors()
@@ -170,7 +178,8 @@ end
 -- ---- controls ----
 local J = vise.joaat
 local BLOCK = { J("INPUT_ATTACK"), J("INPUT_ATTACK2"), J("INPUT_AIM"), J("INPUT_JUMP"), J("INPUT_DUCK"), J("INPUT_SPRINT"),
-    J("INPUT_MELEE_ATTACK_LIGHT"), J("INPUT_MELEE_ATTACK_HEAVY"), J("INPUT_ENTER"), J("INPUT_PARACHUTE_DEPLOY"), J("INPUT_PARACHUTE_DETACH") }
+    J("INPUT_MELEE_ATTACK_LIGHT"), J("INPUT_MELEE_ATTACK_HEAVY"), J("INPUT_ENTER"), J("INPUT_PARACHUTE_DEPLOY"), J("INPUT_PARACHUTE_DETACH"),
+    J("INPUT_COVER"), J("INPUT_RELOAD"), J("INPUT_MELEE_FIRE"), J("INPUT_MELEE_GRAPPLE"), J("INPUT_PING"), J("INPUT_PICKUP") }
 
 local function soft(v) return v * (0.45 + 0.55 * v * v) end -- fine control near the middle of the stick
 local function stick(fast)
@@ -228,9 +237,23 @@ local ALIGN_BLOCK = {
 -- ---- state ----
 local B = { on = false, v = { 0, 0, 0 }, p = { 0, 0, 0 }, yaw = 0, pitch = 0, roll = 0, meter = 1, boosting = false }
 local HUD = { meter = nil, boosting = false }
+-- Crashes. knock: m/s straight into something that throws him off; hard: from here the angle no longer matters much, and it hurts more;
+-- floor: the same for the ground (only a boosted dive is that fast, a landing never); water: a dive into it; person: him, too, when he hits somebody
+local Fall: any = { calls = true, mode = "full", hits = {}, feel = 1, LIMITS = {
+    full = { knock = 11, hard = 24, share = 0.5, floor = 22, water = 14, person = 26 },
+    deadly = { knock = 11, hard = 24, share = 0.5, floor = 22, water = 14, person = 26 }, -- as full, but the fall can kill
+    light = { knock = 28, hard = 99, share = 0.7, floor = 35, water = 28, person = 99 } } }
 
+local Stop: any = { k = 0, drift = 0, lines = 0, at = 0 } -- the brake: k and drift 0..1 how far he leans into it
+-- Up to v0.17.0 this also called PLAYER::SET_PLAYER_INVINCIBLE. In 1.0.2.1 that only holds a fighting stance and protects nobody (VISE's own notes), so riding never made him invincible
+-- and a crash could kill. Real protection is ENTITY::SET_ENTITY_INVINCIBLE, used here for one thing only: from being thrown off until he is down and still
+function Fall.guard(ped, on)
+    if on == (Fall.guarded ~= nil) then return end
+    if on and Fall.mode == "deadly" then return end
+    local who = on and ped or Fall.guarded; Fall.guarded = on and ped or nil
+    if who and (on or call("ENTITY::DOES_ENTITY_EXIST", "h->b", who) == true) then call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", who, on) end
+end
 local function invincible(ped, on)
-    call("PLAYER::SET_PLAYER_INVINCIBLE", "i32,b->", 0, on) -- 0 = the player (as Web Shooters: never PLAYER_ID)
     call("PED::SET_PED_CAN_RAGDOLL", "h,b,i32->", ped, not on, 2)
 end
 
@@ -301,7 +324,6 @@ if vise.storage and vise.storage.get then
 end
 local cameraPreferences = { enabled = true, preset = 2 }
 local endlessBoost = false
-local soundOn = true
 local flipNose = false -- controller: stick forward lifts the nose
 local sprayOn = true -- water spray and dust when flying low
 local saveDue = nil
@@ -314,7 +336,7 @@ end
 local function savePlacement()
     rememberPlacement()
     if not (vise.storage and vise.storage.set) then log("placement save unavailable: storage API missing"); return false end
-    local ok, result = pcall(vise.storage.set, BROOM_STORAGE, { selected = BROOMS[broom.fallback or broom.selected], positions = placements, moonSeen = true, seatFit = true, endless = endlessBoost, sounds = soundOn, flip = flipNose, spray = sprayOn, camera = { chosen = true, enabled = cameraPreferences.enabled, preset = cameraPreferences.preset } })
+    local ok, result = pcall(vise.storage.set, BROOM_STORAGE, { selected = BROOMS[broom.fallback or broom.selected], positions = placements, moonSeen = true, seatFit = true, endless = endlessBoost, flip = flipNose, spray = sprayOn, crash = Fall.mode, call = Fall.calls, camera = { chosen = true, enabled = cameraPreferences.enabled, preset = cameraPreferences.preset } })
     if not ok or result == false then log("placement save failed: " .. tostring(result)); return false end
     saveDue = nil
     log(string.format("saved %s: forward %.2f height %.2f", BROOMS[broom.selected], broom.forward, broom.height))
@@ -360,9 +382,10 @@ local function loadPlacement()
     end
     if saved.moonSeen then for i, model in ipairs(BROOMS) do if model == saved.selected then broom.selected = i end end end -- older saves start on the new broom
     endlessBoost = saved.endless == true
-    soundOn = saved.sounds ~= false
     flipNose = saved.flip == true
     sprayOn = saved.spray ~= false
+    Fall.calls = saved.call ~= false
+    if saved.crash == "light" or saved.crash == "off" or saved.crash == "deadly" then Fall.mode = saved.crash end
     if type(saved.camera) == "table" then
         if type(saved.camera.enabled) == "boolean" and saved.camera.chosen then cameraPreferences.enabled = saved.camera.enabled end
         local index = saved.camera.preset
@@ -551,6 +574,7 @@ local function handAlignmentTick(ped,dt)
     -- A hand that is off the handle's line (waving, resting on the leg) is ignored.
     local function holds(h) return math.abs(h[1])<.16*size and math.abs(h[3]+.13*size)<.13*size and h[2]>.25*size end
     local onL,onR=holds(left),holds(rightHand)
+    if Wand.on or Wand.k>0 then onR=false end -- that hand has the wand: the handle hangs from the left one, where it was
     local gap=broom.handGap or {-.01,.09,0}
     local grip
     if onL and onR then
@@ -627,6 +651,21 @@ local function broomShow() -- first look at this broom since it was hidden
     broom.fadeTime = Chips.ready and 0.55 or 1.1 -- a longer fade when its picture may still have to load
     broom.fade = now(); broomFade()
     broom.visible = true; call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", broom.h, true)
+end
+-- ---- another script's flying pose: it asks again and again (broom.cloak, broom.pose); a second without asking and the ride is normal ----
+local Guest = { bumps = 0, thrown = 0 }
+function Wand.free() -- may he let go of the handle with his right hand now?
+    return B.on and cameraPreferences.enabled and not B.alignHold and not Guest.posed() and not UI.isOpen() and now() - (B.onSince or 0) > 1.5 and now() >= (B.recoveryUntil or 0) and Wand.settled()
+end
+function Guest.posed() return Guest.id ~= nil and now() - Guest.poseAt < 1 and not B.alignHold end
+function Guest.loaded() -- is its clip there?
+    if call("STREAMING::HAS_ANIM_DICT_LOADED", "u32->b", Guest.dict) then return true end
+    if now() >= (Guest.askAt or 0) then Guest.askAt = now() + 1; call("STREAMING::REQUEST_ANIM_DICT", "u32->", Guest.dict) end
+    return false
+end
+function Guest.hides() -- never a rider sitting on nothing: the broom stays until the pose can be played
+    if not Guest.cloakAt or now() - Guest.cloakAt >= 1 or B.alignHold then return false end
+    return not Guest.posed() or Guest.loaded()
 end
 -- ---- small helper props: made one at a time under the ground, then hung on something ----
 local function helperMake(e, base, t) -- true once the prop exists; "failed" when the game does not know the model
@@ -804,11 +843,12 @@ local function broomSpawn(base)
         end
     elseif broom.phase == "find" then
         local o = call("OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,b,b,b->h", broom.p[1], broom.p[2], broom.p[3], 0.9, hash, false, false, true)
-        if o and call("ENTITY::DOES_ENTITY_EXIST", "h->b", o) then
+        if o and call("ENTITY::DOES_ENTITY_EXIST", "h->b", o) and not (Fall.loose and Fall.loose.h == o) then
             broom.h = o; broom.phase = "ready"
             call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", o, true, true)
             call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", o, false, false, false)
-            if B.on then broomAttach(); broomShow()
+            if B.on and not Guest.hides() then broomAttach(); broomShow()
+            elseif B.on then broomAttach(); broom.visible = false; call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", o, false)
             else broom.visible = false; call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", o, false); broomPark(o) end
             log((B.on and "visible broom attached: " or "broom waits hidden: ") .. BROOMS[broom.selected])
         elseif now() - broom.t > 5 then broom.phase = "failed"; log("broom spawn not found; pick another one") end
@@ -820,7 +860,11 @@ local function broomTick(ped, dt)
     if broom.h then
         if call("ENTITY::DOES_ENTITY_EXIST", "h->b", broom.h) then
             local changed = false
-            if not broom.visible then broomShow() end
+            local hide = Guest.hides()
+            if hide and broom.visible then
+                broom.visible = false; broom.fade = nil; broomDropOld(); ribbonShow(false)
+                call("ENTITY::RESET_ENTITY_ALPHA", "h->", broom.h); call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", broom.h, false)
+            elseif not hide and not broom.visible then broomShow() end
             broomFade()
             local before = {table.unpack(broom.grip)}
             local k = 1 - math.exp(-10 * dt)
@@ -880,7 +924,8 @@ local function flightCamTick(ped, dt)
         flightCam.id = id; flightCam.fresh = true
     end
     local speed = len(B.v)
-    local target = add(B.p, { 0, 0, -0.3 })
+    local target = add(B.p, { 0, 0, -0.3 }); if Guest.lag then target = add(target, Guest.lag, -1) end
+    if Wand.k > 0 then local w = Wand.k * Wand.k * (3 - 2 * Wand.k); target = add(add(target, r, 0.75 * w), { 0, 0, 0.35 * w }) end -- he moves a little to the left, out of the crosshair
     local preset = CAMERA_PRESETS[flightCam.preset]
     local rush = math.min(speed / 30, 1) + math.clamp((speed - 40) / 40, 0, 0.125) -- the last part: above the old top speed
     local distance = preset.distance + rush * 2
@@ -907,7 +952,7 @@ local function flightCamTick(ped, dt)
     local aim = add(add(target, f, 1.2), p, -1)
     local pitch = math.atan2(aim[3], math.sqrt(aim[1]^2 + aim[2]^2))
     local yaw = math.atan2(-aim[1], aim[2])
-    flightCam.fov = lerp(flightCam.fov, preset.fov + rush * 10, dt * 3)
+    flightCam.fov = lerp(flightCam.fov, preset.fov + rush * 10 - (Wand.on and 7 or 0), dt * (Wand.on and 6 or 3))
     call("CAMERA::SET_CAM_COORD", "i32,v3,b->", flightCam.id, p[1], p[2], p[3], false)
     call("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", flightCam.id, pitch, math.rad(B.roll or 0) * STEER.camRoll, yaw, 2, false)
     call("CAMERA::SET_CAM_FOV", "i32,f32->", flightCam.id, flightCam.fov)
@@ -924,7 +969,7 @@ end
 local SND = { dir = "broom_sounds/", fails = 0, loops = {}, after = {}, FAR = 80, LENGTH = 9, LAP = 1, MASTER = 0.52 }
 for _, name in ipairs({ "wind", "hiss", "hum" }) do SND.loops[name] = { gain = 0, want = 0, voices = {}, nextAt = 0 } end
 local function soundStart(file, x, y, volume)
-    if not soundOn or SND.fails >= 6 or not vise.audio or not vise.audio.play_at then return nil end
+    if SND.fails >= 6 or not vise.audio or not vise.audio.play_at then return nil end
     pcall(vise.audio.listener, 0, 0, 0, 0)
     local ok, id = pcall(vise.audio.play_at, SND.dir .. file .. ".wav", x, y, 0, { near = 1, far = SND.FAR, volume = volume })
     if ok and id then
@@ -951,14 +996,14 @@ local function soundStop()
         l.voices = {}; l.nextAt = 0; l.gain = 0
     end
 end
-local function soundTick(dt, speed, lean, boosting)
-    if not soundOn or SND.fails >= 6 then return end
+local function soundTick(dt, speed, lean, boosting, near) -- near: 0..1, how much of it arrives when the broom is not under him
+    if SND.fails >= 6 then return end
     local t = now(); local fast = math.clamp(speed / 34, 0, speed > 37.4 and math.min(1.1 + (speed - 37.4) / 55, 1.24) or 1.1); local started = false
     SND.loops.wind.want = 0.03 + 0.25 * fast ^ 1.3 + (boosting and 0.03 or 0)
     SND.loops.hiss.want = math.clamp((speed - 12) / 24, 0, 1) * (boosting and 0.18 or 0.12)
     SND.loops.hum.want = 0.4 - 0.34 * math.min(1, speed / 12)
     for name, l in pairs(SND.loops) do
-        l.gain = lerp(l.gain, l.want * SND.MASTER, 1 - math.exp(-dt * 3))
+        l.gain = lerp(l.gain, l.want * SND.MASTER * (near or 1), 1 - math.exp(-dt * 3))
         local d = 1 / math.clamp(l.gain, 0.013, 1)
         local x, y = d * math.sin(lean * 0.25), d * math.cos(lean * 0.25)
         for _, id in ipairs(l.voices) do pcall(vise.audio.move, id, x, y, 0) end
@@ -1033,6 +1078,12 @@ local function animDone(early) return not A.c or (not A.loop and (now() - A.t0) 
 -- Low-speed brushing and floor contact do not trigger full-body reactions.
 local function collisionReaction(ped,normal,incoming)
     if math.abs(normal[3])>.65 or incoming<3 or now()<(B.reactionAfter or 0) then return end
+    if Guest.posed() and A.id == Guest.id then -- no rider's reaction: he does not sit on a broom
+        Guest.bumps += 1; sound("bump", 1, math.clamp(incoming / 14, .35, 1), 0, .5)
+        B.reactionAfter = now() + 1.2
+        if incoming >= 8 then B.recoveryUntil = now() + .6; B.boosting = false end
+        return
+    end
     if A.c and not A.loop and not animDone(50) then return end
     local side=dot(normal,{math.cos(B.yaw),math.sin(B.yaw),0})
     local front=dot(normal,{-math.sin(B.yaw),math.cos(B.yaw),0})
@@ -1066,9 +1117,56 @@ local function stopAnim(ped, blend)
     if A.c then call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", ped, A.c.dict, A.c.clip, blend or 0.3) end
     A.id = nil; A.c = nil
 end
+-- A roll asked for while another script's pose is on him: he sweeps to that side instead. It is added to the step before the checks for walls, ground and cars.
+Guest.SWEEP = { time = 0.9, side = 5, up = 1.2, rest = 0.4 }
+Guest.rollL, Guest.rollR = 0, 0
+function Guest.sweep(side) -- side: -1 left, 1 right. False: one is still running, or has only just ended
+    if Guest.sw or now() < (Guest.swNext or 0) then return false end
+    Guest.sw = { side = side, t = 0, far = 0, high = 0 }
+    if side < 0 then Guest.rollL += 1 else Guest.rollR += 1 end
+    return true
+end
+function Guest.rollNow() -- 0..1 through the ordinary barrel roll; nil without one
+    if not (A.c and (A.id == "rolll" or A.id == "rollr" or A.id == "fastroll_l" or A.id == "fastroll_r")) then return nil end
+    local k = (now() - A.t0) * 1000 / A.c.ms; return k < 1 and math.max(k, 0) or nil
+end
+function Guest.sweepEnd(why)
+    local s = Guest.sw; if not s then return end
+    Guest.sw = nil; Guest.swNext = now() + Guest.SWEEP.rest
+    log(string.format("sweep to the %s: %.1f m in %.2f s, %s", s.side < 0 and "left" or "right", s.far, s.t, why))
+end
+function Guest.sweepStep(dt) -- how far to the side and up this frame
+    local s, S = Guest.sw, Guest.SWEEP; local k = math.exp(-3.5 * dt)
+    local lag = Guest.lag; if lag then Guest.lag = len(lag) > 0.005 and mul(lag, k) or nil end -- the camera follows half of it at once, the rest a little later
+    if not s then return nil end
+    if not Guest.posed() or not A.id or A.id:sub(1, 5) ~= "pose:" then Guest.sweepEnd("the pose ended"); return nil end -- it may change to a rolling pose meanwhile
+    s.t = math.min(s.t + dt, S.time); local u = s.t / S.time
+    local far, high = S.side * u * u * (3 - 2 * u), S.up * math.sin(math.pi * u)
+    local d = (far - s.far) * s.side; local v = { math.cos(B.yaw) * d, math.sin(B.yaw) * d, high - s.high }
+    s.far, s.high = far, high
+    Guest.lag = add(Guest.lag or { 0, 0, 0 }, { v[1], v[2], 0 }, 0.5)
+    return v
+end
+function Guest.tick(ped, st) -- true while the other script's pose is on him
+    if Guest.posed() and not Guest.loaded() and A.id and A.id:sub(1, 5) == "pose:" then return true end -- the next pose is still loading: the old one goes on
+    if not Guest.posed() or not Guest.loaded() then
+        if A.id and A.id:sub(1, 5) == "pose:" then A.id = "mount"; A.c = nil end -- from here straight into the riding clips
+        return false
+    end
+    st.roll = nil
+    if A.id ~= Guest.id then
+        if A.id and A.id:sub(1, 5) == "pose:" and now() - A.t0 < 0.4 then return true end
+        CLIP[Guest.id] = { dict = Guest.dict, clip = Guest.clip, ms = Guest.ms, id = Guest.id }
+        play(ped, Guest.id, 0.35, true); A.check = now()
+    elseif now() - (A.check or 0) > 0.5 then -- something else stopped it: play it again
+        A.check = now()
+        if not call("ENTITY::IS_ENTITY_PLAYING_ANIM", "h,u32,u32,i32->b", ped, A.c.dict, A.c.clip, 3) then A.id = "pose:"; play(ped, Guest.id, 0.2, true) end
+    end
+    return true
+end
 -- which clip fits the flight right now: one-shots (mount, into fly / hover, rolls) run to their end first
 local function animTick(ped, st)
-    if not dictsReady() then return end
+    if not dictsReady() or Guest.tick(ped, st) then return end
     local idling = A.id ~= nil and A.id:sub(1, 5) == "idle_"
     local still = st.hover and st.idle
     if A.c and not A.loop and not animDone(150) and not (idling and not still) then return end -- an idle break stops as soon as you steer
@@ -1110,6 +1208,7 @@ local function endDive(ped)
     local st = call("PED::GET_PED_PARACHUTE_STATE", "h->i32", ped) or -1
     if call("PED::IS_PED_IN_PARACHUTE_FREE_FALL", "h->b", ped) or st >= 1 then call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, true, false) end
 end
+function Wand.settled() return A.id ~= nil and not (A.id:find("roll") and not animDone(150)) and A.id:sub(1, 5) ~= "mount" end
 local Seat = { hover = { 0, 0, -0.76 } } -- hips below the player's origin while hovering; measured again in every hover
 local function hips(ped) -- world offset of the hips from the player's origin
     local b = gripBone(ped, "SKEL_ROOT") or gripBone(ped, "SKEL_Pelvis"); if not b then return nil end
@@ -1176,6 +1275,7 @@ local function legsPush(ped, nextP) -- returns the corrected position
                     nextP = moved
                     local base = carSpeed(what) -- a touch on a moving vehicle counts at the difference in speed
                     local incoming = -dot(base and add(B.v, base, -1) or B.v, n)
+                    if Fall.check(n, incoming, base) then B.p = nextP; Fall.off(ped, n, incoming, base); return nil end
                     if incoming > 0 then
                         if not floorish and incoming >= 3 then collisionReaction(ped, n, math.min(incoming, 7.5)) end
                         B.v = add(B.v, n, incoming); B.lift = 0; B.lifted = 0
@@ -1189,6 +1289,151 @@ local function legsPush(ped, nextP) -- returns the corrected position
     return nextP
 end
 
+-- ---- calling the broom: hold the button that gets on. It flies in and waits beside him; in a fall it catches him. Hold again: it leaves ----
+-- On its way the hidden carrier flies with it, so ribbons and grip work as in flight. All places here are the carrier's; the broom hangs about 1 m under it.
+local Call: any = { hold = 0.3, from = 38, wait = 45 }
+local function yawOf(v, or_) return math.abs(v[1]) + math.abs(v[2]) > 0.05 and math.atan2(-v[1], v[2]) or or_ end
+local function pedAt(ped) local x, y, z = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true); return x and { x, y, z } or nil end
+function Call.stop(why) -- gone at once
+    if not Call.st then return end
+    Call.st = nil; B.v = { 0, 0, 0 }; B.pitch = 0; B.roll = 0
+    if not B.on then soundStop(); ribbonShow(false); broomDelete(why ~= "script unloaded") end
+    if why then log("called broom: " .. why) end
+end
+function Call.take(ped) -- he gets on: where is the broom, if near enough to slide into his hands
+    local c = Call.c; local st = Call.st; if not st then return nil end
+    Call.st = nil; local p = pedAt(ped); local s = broom.shown
+    if st == "find" or st == "go" or not c or not p or not s or not broom.visible or Call.h ~= broom.h or len(add(c, p, -1)) > 5 then
+        if broom.h and broom.visible then broomDelete(true) end; ribbonShow(false); return nil
+    end
+    broom.fade = nil; call("ENTITY::RESET_ENTITY_ALPHA", "h->", broom.h)
+    local q = qfromAngles(math.rad(B.pitch), math.rad(B.roll), B.yaw)
+    return { p = add(c, qrotate(q, s.point)), q = qmul(q, s.q) }
+end
+function Call.hand(w) -- after place(): the same spot, seen from the carrier under him
+    local s = Seat.shift or { 0, 0, 0 }; local at = { B.p[1] + s[1], B.p[2] + s[2], B.p[3] + (B.bob or 0) + s[3] }
+    local q = qfromAngles(math.rad(B.pitch), math.rad(B.roll), B.yaw); local back = { -q[1], -q[2], -q[3], q[4] }
+    broom.ease = { at = now(), duration = 0.35, point = qrotate(back, add(w.p, at, -1)), q = qmul(back, w.q) }
+end
+function Call.beside(ped, p) -- a free place next to him, along the way he faces
+    local h = call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped) or 0; Call.face = h
+    local f, r = { -math.sin(h), math.cos(h), 0 }, { math.cos(h), math.sin(h), 0 }
+    if call("PED::IS_PED_SWIMMING", "h->b", ped) == true then return add(add(p, r, 1), { 0, 0, 1.4 }) end
+    for _, o in ipairs({ mul(r, 0.95), mul(r, -0.95), mul(f, 1.6) }) do
+        local mid = add(p, o)
+        if not ray(p, add(mid, unit(o), 0.25), ped) and not ray(add(mid, f, -0.9), add(mid, f, 1.1), ped) then
+            local g = ray(add(mid, { 0, 0, 0.4 }), add(mid, { 0, 0, -2.4 }), ped)
+            if g then return { mid[1], mid[2], g[3] + 1.9 } end
+        end
+    end
+    return add(p, { 0, 0, 1.5 }) -- no room: above his head, out of the walls
+end
+function Call.falling(ped, p)
+    local _, _, vz = call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", ped, -1)
+    return (vz or 0) < -5 and call("PED::IS_PED_SWIMMING", "h->b", ped) ~= true and not ray(p, add(p, { 0, 0, -5 }), ped)
+end
+function Call.start(ped, t)
+    if Call.st and Call.st ~= "go" then
+        if Call.st == "find" then return end
+        Call.st = "go"; Call.t = t; log("called broom: sent away"); sound("turn", 3, 0.5); return
+    end
+    if Guest.hides() then return end
+    Call.stop(); Call.st = "find"; Call.t = t; Call.try = 0; Call.ped = ped; Call.h = nil; Call.c = nil; Call.v = { 0, 0, 0 }; Call.over = 0
+    soundStart("summon", 0, 1, 0.8 * SND.MASTER)
+end
+function Call.path(ped, p) -- one try a frame: high up in front of the camera first, with a free way down; true once there is one
+    local n = Call.try; Call.try += 1
+    if Call.catch then -- he falls: it comes from the front, a little under him
+        local a = (Call.cam or 0) + (n % 2 == 0 and 0.5 or -0.5); local d = { -math.sin(a), math.cos(a), 0 }
+        Call.S = add(mul(d, 24), { 0, 0, 6 }); Call.C = add(mul(d, 9), { 0, 0, -5 }); Call.long = 0.95; return true
+    end
+    local H = Call.goal; local angles = { 0.7, -0.7, 0.3, -0.3, 1.3, -1.3, 2.2, -2.2, 3.1 }
+    if n < 2 * #angles then
+        local a = (Call.cam or 0) + angles[n % #angles + 1]; local d = { -math.sin(a), math.cos(a), 0 }; local steep = n >= #angles
+        local S, K = add(mul(d, steep and 20 or Call.from), { 0, 0, steep and 26 or 13 }), add(mul(d, steep and 6 or 13), { 0, 0, 1.6 })
+        local mid = add(add(mul(S, 0.25), K, 0.5), { 0, 0, 0 }) -- the middle of the curve
+        if ray(H, add(H, mul(K, 0.5)), ped) or ray(add(H, mul(K, 0.5)), add(H, mid), ped) or ray(add(H, mid), add(H, S), ped) then return false end
+        Call.S = S; Call.C = K; Call.long = 2.3; return true
+    end
+    local hit, _, d = ray(H, add(H, { 0, 0, 25 }), ped); local up = hit and math.max(0, d - 1.5) or 25 -- no way in from the side
+    Call.S = { 0, 0, up }; Call.C = { 0, 0, up * 0.4 }; Call.long = 0.6 + up * 0.05; return true
+end
+function Call.tick(ped, t, dt)
+    local st = Call.st; if not st then return end
+    if Call.ped ~= ped or Guest.hides() then Call.stop("character changed or hidden"); return end
+    if call("ENTITY::IS_ENTITY_DEAD", "h->b", ped) == true then Call.stop("dead"); return end
+    if st ~= "go" and call("PED::IS_PED_IN_ANY_VEHICLE", "h,i32,i32,i32->b", ped, 0, 0, 1) == true then Call.st = "go"; Call.t = t; st = "go" end
+    local p = pedAt(ped); if not p then return end
+    if not carrierTick(ped) then if t - Call.t > 10 then Call.stop("the carrier is not there") end; return end
+    if not (broom.h and call("ENTITY::DOES_ENTITY_EXIST", "h->b", broom.h)) then -- first call, or another broom was picked
+        Call.h = nil; if broom.h then broom.h = nil; broom.phase = "idle" end
+        if broom.phase == "failed" then Call.stop("the broom did not load"); return end
+        broomSpawn(p); return
+    end
+    if ribbonsWanted() and not Rib.ready and not Rib.failed then ribbonSpawn(p); return end
+    local f = camera(); if f then Call.cam = yawOf(f, 0) end
+    if st ~= "go" and t >= (Call.lookAt or 0) then Call.lookAt = t + 0.15; Call.catch = st ~= "wait" and Call.falling(ped, p) end
+    if st == "find" then
+        if not Call.goal or Call.try == 0 then Call.goal = Call.catch and p or Call.beside(ped, p); Call.near = p end
+        if not Call.path(ped, p) then return end
+        Call.st = "in"; st = "in"; Call.t = t; Call.H = Call.goal; Call.c = add(Call.H, Call.S); B.yaw = yawOf(mul(Call.S, -1), 0); B.pitch = 0; B.roll = 0; Call.whoosh = nil
+        log(string.format("called broom: comes from %.0f m, %.0f m up, way %d%s", len(flat(Call.S)), Call.S[3], Call.try, Call.catch and ", to catch you" or ""))
+    end
+    local old = Call.c; local c, want, flat_ = old, nil, 0 -- flat_: 0..1, how far it has turned to its place
+    if st == "in" then
+        local u = math.clamp((t - Call.t) / Call.long, 0, 1); local e = 1 - (1 - u) ^ 2; local k = 1 - e
+        if Call.catch then Call.H = add(p, { 0, 0, 0.5 })
+        else
+            if len(add(p, Call.near, -1)) > 1 then Call.near = p; Call.goal = Call.beside(ped, p) end
+            Call.H = add(Call.H, add(Call.goal, Call.H, -1), 1 - math.exp(-7 * dt))
+        end
+        c = add(add(add(Call.H, Call.S, k * k), Call.C, 2 * k * e), { 0, 0, Call.over }); flat_ = math.clamp((e - 0.72) / 0.28, 0, 1)
+        if not Call.whoosh and u > 0.35 then Call.whoosh = true; sound("turn", 3, 0.7, Call.side) end
+        if u >= 1 then
+            if Call.catch then log("called broom: catches you"); Call.c = c; B.wantMount = t; return end
+            Call.st = "wait"; Call.t = t; Call.over = 0; log("called broom: waits beside you")
+        end
+    elseif st == "wait" then
+        local gap = len(add(p, Call.near, -1))
+        if gap > 14 then -- he is away: a new flight from here
+            Call.near = p; Call.goal = Call.beside(ped, p); Call.S = add(c, Call.goal, -1); Call.C = add(mul(Call.S, 0.4), { 0, 0, 3 }); Call.H = Call.goal; Call.long = math.clamp(gap / 12, 1.2, 4)
+            if len(Call.S) > 90 then Call.stop("too far away"); return end
+            Call.st = "in"; Call.t = t
+        elseif gap > 3 then Call.near = p; Call.goal = Call.beside(ped, p); Call.still = t
+        elseif len(add(p, Call.last or p, -1)) > 0.3 * dt then Call.still = t
+        elseif gap > 0.5 and t - (Call.still or t) > 0.4 and len(flat(add(p, Call.goal, -1))) > 2.2 then Call.near = p; Call.goal = Call.beside(ped, p) end -- he stopped a little way off: come up to him
+        Call.last = p
+        local to = add(Call.goal, c, -1); local d = len(to)
+        Call.v = add(Call.v, add(mul(unit(to), math.min(9, d * 3)), Call.v, -1), 1 - math.exp(-5 * dt))
+        c = add(c, Call.v, dt); flat_ = 1
+        if t - Call.t > Call.wait and d < 0.5 then Call.st = "go"; Call.t = t; log("called broom: leaves, you did not get on") end
+    else -- go
+        local age = t - Call.t; if age > 1.5 then Call.stop("gone"); return end
+        local d = { -math.sin(B.yaw), math.cos(B.yaw), 0.55 }; c = add(c, d, (2 + 20 * age) * dt)
+        call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", broom.h, math.floor(255 * math.clamp((1.4 - age) / 0.6, 0, 1)), false)
+    end
+    local step = add(c, old, -1); local l = len(step)
+    if l > 0.02 and st ~= "find" and not Call.catch then -- something in the way (measured at the broom, not at the carrier): over it, not through it
+        local a = add(old, { 0, 0, -0.95 }); local hit = ray(a, add(add(a, step), unit(step), 0.9), ped)
+        if hit then
+            if st == "in" then Call.over = math.min(Call.over + 9 * dt, 5); c = add(old, { 0, 0, 9 * dt }) else c = old; Call.v = { 0, 0, 0 }; if st == "go" then c = add(old, { 0, 0, 6 * dt }) end end
+        elseif st == "in" then Call.over = Call.over * math.exp(-1.5 * dt) end
+    end
+    local v = mul(add(c, old, -1), 1 / dt); local speed = len(v); Call.c = c
+    B.v = add(B.v, add(v, B.v, -1), 1 - math.exp(-10 * dt)) -- the ribbons hang by it
+    local yaw = speed > 1.2 and yawOf(v, B.yaw) or B.yaw; if st ~= "go" and (flat_ > 0) then yaw += angleDiff(yaw, Call.face or yaw) * flat_ end
+    local turn = math.clamp(angleDiff(B.yaw, yaw) * 6, -3, 3) * (1 - math.exp(-9 * dt)) / 6; if st ~= "go" then B.yaw += turn * 2 end
+    local nose = speed > 1.2 and math.deg(math.asin(math.clamp(v[3] / speed, -1, 1))) * (1 - flat_) or 0
+    B.pitch = lerp(B.pitch, math.clamp(nose, -50, 45), 1 - math.exp(-7 * dt)); B.roll = lerp(B.roll, math.clamp(-turn / dt * 14, -50, 50) * (1 - flat_), 1 - math.exp(-5 * dt))
+    local bob = st == "wait" and 0.04 * math.sin(t * 1.9) or 0
+    call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", car.h, c[1], c[2], c[3] + bob, false, false, true, -1.0)
+    call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", car.h, math.rad(B.pitch), math.rad(B.roll), B.yaw, 2, false)
+    if Call.h ~= broom.h then Call.h = broom.h; broom.propQ = { 0, 0, 0, 1 }; broomAttach(); broomShow() end
+    if st ~= "go" then broomFade() end; ribbonTick(dt)
+    local away = add(c, p, -1); local far = len(away); local _, right = camera(); Call.side = right and far > 1.5 and math.clamp(dot(away, right) / far, -1, 1) or 0
+    soundTick(dt, speed, Call.side * 4, false, math.clamp(1.3 - far / 32, 0, 1))
+end
+
 local function mount(ped)
     if vise.exports.has("webswing.release") then -- hanging on a web: let go first, or both pull at him
         local ok, was = pcall(vise.exports.call, "webswing.release"); if ok and was then log("web let go for the broom") end
@@ -1200,12 +1445,14 @@ local function mount(ped)
     endDive(ped)
     local run = math.sqrt((vx or 0) ^ 2 + (vy or 0) ^ 2)
     local keep = run > 1 and math.min(run, 8) / run or 0 -- a running start keeps its speed
-    local h0 = hips(ped)
+    local h0 = hips(ped); local waiting = Call.take(ped)
     B.p = { x, y, z + 0.6 }; B.v = { (vx or 0) * keep, (vy or 0) * keep, 2 }; B.yaw = h; B.pitch = 0; B.roll = 0
+    if Fall.t0 then Fall.t0 = nil; Fall.v = nil; Fall.hurtAt = nil; Fall.h0 = nil; Fall.stopAt = nil; Fall.limpAt = nil end
+    Fall.drop(); B.drift = nil; B.slingUntil = nil; Stop.now = nil; Stop.slide = nil; Stop.k = 0; Stop.drift = 0; Stop.held = false
     B.on = true; B.onSince = now(); legsReset(); B.ped = ped; B.safe = nil; B.offUntil = nil; B.alignHold=false
     B.boostLocked = false; B.boosting = false; B.anim = nil; B.bob = 0; B.plane = nil; B.braked = nil; B.backing = nil; B.walkStick = true; B.flown = nil; B.startZ = z; Aim.tilt = 0
     X.idleAt=nil; B.wasBoost=false; B.recoveryUntil=nil; B.reactionAfter=nil; broom.propQ={0,0,0,1}
-    B.yawRate = 0; B.keyRate = 0; B.lift = 0; B.lifted = 0; Aim.off = 0; Aim.cam = nil; Aim.lookAt = nil
+    B.yawRate = 0; B.keyRate = 0; B.lift = 0; B.lifted = 0; Aim.off = 0; Aim.cam = nil; Aim.lookAt = nil; Aim.low = 0; Aim.rx = nil -- what aiming with the wand left over ends with the ride
     A.pending = nil
     invincible(ped, true)
     local id = (vz or 0) < -3 and "mountair" or run > 3 and "mountrun" or "mount"
@@ -1218,19 +1465,23 @@ local function mount(ped)
     A.id = nil; play(ped, id, 0.2, false)
     HUD.active = true; UI.started()
     if broom.h and call("ENTITY::DOES_ENTITY_EXIST", "h->b", broom.h) then -- already waiting: in his hands from the first frame
-        broomAttach(); broomShow()
+        if waiting then Call.hand(waiting) end
+        broomAttach(); if not Guest.hides() and not broom.visible then broomShow() end
         log("mounted, broom was waiting: " .. BROOMS[broom.selected])
     else log("mounted") end
 end
 local function dismount(ped, why, landed, thrown)
     if not B.on then return end
-    B.on = false; B.alignHold=false
+    B.on = false; B.alignHold=false; Guest.sweepEnd(thrown and "crash" or "off the broom"); Guest.lag = nil; Guest.swNext = nil
     soundStop()
     if why ~= "script unloaded" and not thrown then sound("dismount", 1, 0.8) end
     flightCamOff(why ~= "script unloaded" and (thrown and 700 or 400) or nil)
     ribbonShow(false); broomDelete(why ~= "script unloaded")
-    local fly = thrown and have("fall_fly") -- the falling clip takes over straight from the riding clip
-    if not fly then stopAnim(ped, 0.1) end
+    if thrown then Guest.thrown += 1 end
+    local posed = A.id ~= nil and A.id:sub(1, 5) == "pose:"
+    B.drift = nil
+    local fly = thrown -- the riding clip holds him until the body physics have him
+    if not fly then stopAnim(ped, posed and 0.3 or 0.1) end
     call("ENTITY::DETACH_ENTITY", "h,b,b->", ped, true, true)
     local under = ray(add(B.p, { 0, 0, 0.6 }), add(B.p, { 0, 0, -1.05 }), ped)
     if under and B.p[3] < under[3] + 1.02 then B.p[3] = under[3] + 1.02 end -- never let him go with his feet in the ground
@@ -1243,6 +1494,7 @@ local function dismount(ped, why, landed, thrown)
     if fly then -- nothing to clear
     elseif thrown then
         call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+    elseif posed and landed then -- he comes down on his feet, there is no broom to step off
     elseif dictsReady() then play(ped, landed and (hs > 4 and "disrun" or "dis") or (B.v[3] < -6 and "disdive" or "disair"), 0.2, false) end
     B.offUntil = now() + (A.c and A.c.ms / 1000 or 0) + 0.15
     B.offPed = ped
@@ -1309,7 +1561,7 @@ local function carsHit(ped, nextP, dt) -- corrected position, direction away fro
     for _, c in ipairs(Cars.list) do
         local vx, vy, vz = call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", c.car, -1)
         local v = vx and { vx, vy or 0, vz or 0 }
-        if v and len(v) > 3 then -- standing ones are met by the exact rays
+        if v and len(v) > 3 and not Wand.tows(c.car) then -- standing ones are met by the exact rays
             local x, y, z = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", c.car, true)
             local rx, ry, rz = call("ENTITY::GET_ENTITY_ROTATION", "h,i32->v3", c.car, 2)
             local s = finitePoint(x, y, z) and finitePoint(rx, ry, rz) and carBox(c.car)
@@ -1345,64 +1597,234 @@ local function carsHit(ped, nextP, dt) -- corrected position, direction away fro
     return nil
 end
 
--- ---- thrown off ----
-local Fall = {}
-local function thrownOff(ped, n, incoming, base)
-    local slide = add(B.v, n, -dot(B.v, n))
-    B.v = add(add(mul(slide, 0.35), n, 3.5), { 0, 0, math.abs(n[3]) < 0.65 and 1.5 or 0 }) -- bounce back, keep a little of the slide
-    if base then B.v = add(add(mul(base, 0.6), n, 2.5), { 0, 0, 3 }) end -- a car takes him along and up
-    B.recoveryUntil = nil; B.boosting = false; B.wasBoost = false
-    sound("bump", 1, 1, 0, 0)
-    dismount(ped, string.format("thrown off, %.0f m/s", incoming), nil, true)
-    B.safe = nil; B.offUntil = nil; Fall.t0 = now(); Fall.ped = ped; Fall.still = nil; Fall.nextAt = nil -- no damage until he lies or stands still
-    -- Hogwarts' own knocked-off-the-broom clip: thrown back, arms flailing, then limp after 1.1 s, where the game's body physics take over
-    Fall.limpAt = now() + (have("fall_fly") and 1.1 or 0)
-    Fall.tilt = have("fall_fly") and { math.rad(B.pitch), math.rad(B.roll) } or nil; Fall.stopAt = nil
-    if have("fall_fly") then play(ped, "fall_fly", 0.15, false) end
-    call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", ped, B.v[1], B.v[2], B.v[3])
+-- ---- crashes ----
+function Fall.check(n, incoming, base) -- hard and straight enough to throw him off?
+    if base and now() < Wand.spare and len(base) > 3 then return false end -- flung at him by his own blast
+    local m = Fall.LIMITS[Fall.mode]
+    if not m or incoming < 3 or now() - (B.onSince or 0) <= 2 then return false end
+    if n[3] > 0.65 then return incoming >= m.floor end
+    if incoming < m.knock then return false end
+    return incoming >= m.hard or incoming >= m.share * len(base and add(B.v, base, -1) or B.v) -- along a wall it is a scrape
 end
-local function goLimp(ped)
-    Fall.limpAt = nil
-    local vx, vy, vz = call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", ped, -1)
-    call("PED::SET_PED_CAN_RAGDOLL", "h,b,i32->", ped, true, 2)
-    local k = buffer.create(0x80) -- 16 cells: kind "relax", shortest and longest time in ms
-    buffer.writeu32(k, 0, 0x4349E22B); buffer.writei32(k, 4, 1500); buffer.writei32(k, 8, 5000)
-    local ok = call("PED::_REQUEST_RAGDOLL_FOR_PED", "h,buf->b", ped, k)
-    Fall.stopAt = now() + 0.25 -- the clip holds his pose until the body physics have it
-    if ok and vx then call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", ped, vx, vy or 0, vz or 0) end
-    log(ok and "tumbling" or "the game refused the tumble, he falls normally")
+-- The broom without its rider: thrown by the script, so its file needs no physics. It spins, bounces, comes to lie, and is gone after some seconds.
+function Fall.drop()
+    if B.on or not Fall.t0 then Fall.guard(nil, false) end -- riding again: the protection of the last fall ends
+    local l = Fall.loose; if l then Fall.loose = nil; deleteEntity(l.h) end
 end
-local function fallTick(ped)
-    if not Fall.t0 then return end
-    if B.on or Fall.ped ~= ped then Fall.t0 = nil; return end
-    local age = now() - Fall.t0
-    if Fall.tilt then -- the lean of the flight fades out instead of snapping upright
-        local k = math.clamp(1 - age / 0.3, 0, 1); k = k * k * (3 - 2 * k)
-        if Fall.limpAt then call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", ped, Fall.tilt[1] * k, Fall.tilt[2] * k, B.yaw, 2, false) end
-        if k == 0 then Fall.tilt = nil end
-    end
-    if Fall.stopAt and (now() >= Fall.stopAt or call("PED::IS_PED_RAGDOLL", "h->b", ped)) then Fall.stopAt = nil; stopAnim(ped, 0.1) end
-    if Fall.limpAt then
-        local x, y, z = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
-        local near = age > 0.35 and x and ray({ x, y, z }, { x, y, z - 2.2 }, ped)
-        if near or now() >= Fall.limpAt then goLimp(ped) end
+function Fall.let(v, hard)
+    Fall.drop()
+    if Guest.hides() and not broom.visible then return end -- another script flies him without a broom: none falls out of the air
+    local h, at = broom.h, broom.at
+    if not h or not at or not call("ENTITY::DOES_ENTITY_EXIST", "h->b", h) then return end
+    local model = BROOMS[broom.selected]
+    local qc = qfromAngles(math.rad(B.pitch), math.rad(B.roll), B.yaw); local q = qmul(qc, at.q)
+    local mid = mul(add(MODEL_GRIP[model], MODEL_BRUSH[model]), 0.5)
+    local s = Seat.shift or { 0, 0, 0 }
+    local c = add(add(add({ B.p[1], B.p[2], B.p[3] + (B.bob or 0) }, s), qrotate(qc, at.origin)), qrotate(q, mid))
+    local axis = unit({ math.cos(B.yaw), math.sin(B.yaw), 0.6 * (math.random() - 0.5) })
+    call("ENTITY::DETACH_ENTITY", "h,b,b->", h, false, false)
+    call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", h, true)
+    call("ENTITY::RESET_ENTITY_ALPHA", "h->", h); call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", h, true)
+    Fall.loose = { h = h, c = c, q = q, mid = mid, shaft = unit(add(MODEL_GRIP[model], MODEL_BRUSH[model], -1)), v = v, axis = axis, spin = -(hard and 9 or 6) * (0.8 + 0.4 * math.random()), t0 = now(), wet = 0 }
+    broom.h = nil; broom.phase = "idle"; broom.visible = false; broom.fade = nil
+end
+function Fall.place(l)
+    local o = add(l.c, qrotate(l.q, l.mid), -1); local x, y, z = qangles(l.q)
+    call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", l.h, o[1], o[2], o[3], false, false, true, -1.0)
+    call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", l.h, x, y, z, 2, false)
+end
+function Fall.lie(l, n, at, why) l.rest = now(); l.n = n; l.c = at; l.why = why; l.from = l.q
+    local s = qrotate(l.q, l.shaft); local along = unit(add(s, n, -dot(s, n)), { 1, 0, 0 }); l.to = qmul(qbetween(s, along), l.q)
+end
+function Fall.waterAt(p)
+    Fall.buf = Fall.buf or buffer.create(16); buffer.fill(Fall.buf, 0, 0)
+    return call("WATER::GET_WATER_HEIGHT_NO_WAVES", "v3,buf->b", p[1], p[2], p[3], Fall.buf) and buffer.readf32(Fall.buf, 0) or nil
+end
+function Fall.looseTick(ped, t, dt)
+    local l = Fall.loose; if not l then return end
+    if not call("ENTITY::DOES_ENTITY_EXIST", "h->b", l.h) then Fall.loose = nil; return end
+    if l.rest then
+        local age = t - l.rest
+        if age < 0.5 then local u = math.clamp(age / 0.3, 0, 1); l.q = qblend(l.from, l.to, u * u * (3 - 2 * u)); Fall.place(l) end
+        if age > 7 then Fall.drop() elseif age > 6 then call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", l.h, math.floor(255 * (7 - age)), false) end
         return
     end
-    if age < 0.6 then return end
-    if now() < (Fall.nextAt or 0) then return end
-    Fall.nextAt = now() + 0.2
+    if t - l.t0 > 12 then Fall.drop(); return end
+    dt = math.min(dt, 0.05)
+    l.v = mul(add(l.v, { 0, 0, -9.8 * dt }), math.exp(-0.15 * dt))
+    local to = add(l.c, l.v, dt)
+    if t >= l.wet then l.wet = t + 0.15; l.sea = Fall.waterAt(to) end
+    if l.sea and to[3] < l.sea and l.c[3] > l.sea - 2 then Fall.lie(l, { 0, 0, 1 }, { to[1], to[2], l.sea + 0.02 }, "on the water"); return end
+    local hit, n = ray(l.c, add(to, unit(l.v), 0.12), ped)
+    if hit then
+        local into = -dot(l.v, n); if into > 0 then l.v = mul(add(l.v, n, into * 1.35), 0.6); l.spin *= -0.55 end
+        l.c = add(hit, n, 0.13)
+        if into > 3 then sound("bump", 1, math.clamp(into / 25, 0.15, 0.5), 0, 0.3) end
+        if n[3] > 0.65 and len(l.v) < 2.2 then Fall.lie(l, n, add(hit, n, 0.09), "on the ground"); return end
+    else l.c = to end
+    local a = l.spin * dt / 2; local s = math.sin(a)
+    l.q = qmul({ l.axis[1] * s, l.axis[2] * s, l.axis[3] * s, math.cos(a) }, l.q); Fall.place(l)
+end
+-- people: knocked over by the game's own body physics, no health taken by the script
+function Fall.knock(p, v)
+    local k = buffer.create(0x80); buffer.writeu32(k, 0, 0x4349E22B); buffer.writei32(k, 4, 1500); buffer.writei32(k, 8, 4500)
+    call("PED::SET_PED_CAN_RAGDOLL", "h,b->", p, true)
+    return call("PED::_REQUEST_RAGDOLL_FOR_PED", "h,buf->b", p, k) == true
+end
+function Fall.hitsTick(t)
+    for p, e in pairs(Fall.hits) do
+        if t > e.till or not call("ENTITY::DOES_ENTITY_EXIST", "h->b", p) then Fall.hits[p] = nil
+        elseif e.v then
+            if call("PED::IS_PED_RAGDOLL", "h->b", p) == true then call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", p, e.v[1], e.v[2], e.v[3]); e.v = nil
+            elseif t >= e.at and e.tries < 7 then e.at = t + 0.12; e.tries += 1; Fall.knock(p, e.v) end
+        end
+    end
+end
+function Fall.people(ped, step) -- true when he was thrown off by it
+    local speed = len(B.v); if speed < 5 or Fall.mode == "off" or Seat.from ~= nil then return false end
+    Fall.low = not Fall.low
+    local from = add(B.p, { 0, 0, Fall.low and -0.9 or -0.25 }); local dir = unit(B.v)
+    local to = add(from, dir, len(step) * 2.2 + 0.9)
+    local id = call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", from[1], from[2], from[3], to[1], to[2], to[3], 4 + 8, ped, 4); if not id then return false end
+    buffer.fill(bHit, 0, 0); buffer.fill(bEnt, 0, 0)
+    call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,i32->i32", id, bHit, bPos, bNor, bEnt, 0)
+    if buffer.readu8(bHit, 0) == 0 then return false end
+    local p = buffer.readstring(bEnt, 0, 16)
+    if p == NOBODY or p == ped or Wand.tows(p) or Fall.hits[p] or call("ENTITY::IS_ENTITY_A_PED", "h->b", p) ~= true or call("PED::IS_PED_A_PLAYER", "h->b", p) ~= false
+        or call("PED::IS_PED_IN_ANY_VEHICLE", "h,i32,i32,i32->b", p, 0, 0, 1) == true then return false end
+    if call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", p) ~= false then return false end -- somebody of a mission, a companion: left alone
+    local v = mul(B.v, math.min(0.55, 10 / speed)); v[3] = math.max(v[3], 0) + 2.2
+    Fall.hits[p] = { v = v, at = now() + 0.12, tries = 1, till = now() + 1.5 }
+    local ok = Fall.knock(p, v)
+    log(string.format("flew into somebody at %.0f m/s: %s", speed, ok and "knocked over" or "asking again"))
+    local m = Fall.LIMITS[Fall.mode]
+    if speed >= m.person and now() - (B.onSince or 0) > 2 then Fall.off(ped, mul(dir, -1), math.min(speed, m.hard - 1), nil); return true end
+    collisionReaction(ped, mul(dir, -1), math.min(speed, 7.5)); B.v = mul(B.v, 0.7)
+    return false
+end
+-- He is thrown off. n: away from what he hit; base: the speed of the vehicle, if it was one; hit: where; sea: height of the water he dived into
+function Fall.off(ped, n, incoming, base, sea)
+    local V, m = B.v, Fall.LIMITS[Fall.mode] or Fall.LIMITS.full
+    local speed, floor = len(V), n[3] > 0.65; local hard = incoming >= math.min(m.hard, 28)
+    local slide = add(V, n, -dot(V, n)); local v, how
+    if sea then v = mul(V, 0.4); how = "into the water"
+    elseif base and dot(base, n) > 2 then v = add(add(add(mul(base, 0.6), n, 2.5), { 0, 0, 3 }), V, 0.25); how = "hit by a vehicle"
+    elseif floor then v = add(mul(slide, 0.75), n, math.min(incoming * 0.18, 4)); how = "into the ground"
+    else
+        local dir = unit(flat(V)); local top = add(B.p, { 0, 0, 1.2 })
+        if speed > 6 and not ray(top, add(top, dir, 3), ped) then -- something low, a pole or a person: he goes on over it
+            v = mul(V, 0.6); v[3] = math.max(v[3], 0) + 3; how = "over the top"; B.p = add(B.p, { 0, 0, 0.45 })
+        else v = add(add(mul(slide, 0.7), n, math.min(1.5 + incoming * 0.16, 5.5)), { 0, 0, 1.2 }); how = "against it" end
+    end
+    if len(v) > 26 then v = mul(unit(v), 26) end
+    B.recoveryUntil = nil; B.boosting = false; B.wasBoost = false
+    sound("bump", 1, 1, 0, 0)
+    Fall.let(sea and mul(V, 0.35) or how == "over the top" and add(mul(V, -0.12), { 0, 0, 2 }) or add(add(mul(slide, 0.5), n, math.min(2 + incoming * 0.2, 7)), { 0, 0, 2.5 }), hard)
+    B.v = v
+    dismount(ped, string.format("crash, %.0f of %.0f m/s, %s%s", incoming, speed, how, hard and ", hard" or ""), nil, true)
+    B.safe = nil; B.offUntil = nil
+    local t = now()
+    Fall.guard(ped, true); Fall.goal = nil; Fall.h0 = nil; Fall.t0 = t; Fall.ped = ped; Fall.still = nil; Fall.nextAt = nil; Fall.limpAt = nil; Fall.tilt = nil; Fall.stopAt = t + 1.2; Fall.tries = 0; Fall.askAt = t; Fall.limp = nil; Fall.v = v; Fall.hard = hard
+    Fall.spin = mul({ math.cos(B.yaw), math.sin(B.yaw), 0 }, -math.clamp(speed * 0.22, 2, 7))
+    Fall.hurtAt = not (sea and speed < 30) and t + 0.05 or nil; Fall.share = hard and math.clamp(0.55 + (incoming - m.hard) * 0.015, 0.55, 0.8) or 0.25
+    Fall.ask(ped)
+end
+function Fall.ask(ped) -- limp, from the impact on
+    Fall.tries += 1; Fall.askAt = now() + 0.1
+    call("PED::SET_PED_CAN_RAGDOLL", "h,b,i32->", ped, true, 2)
+    local k = buffer.create(0x80) -- 16 cells: kind "relax", shortest and longest time in ms
+    buffer.writeu32(k, 0, 0x4349E22B); buffer.writei32(k, 4, Fall.hard and 2000 or 1300); buffer.writei32(k, 8, Fall.hard and 5500 or 4000)
+    Fall.took = call("PED::_REQUEST_RAGDOLL_FOR_PED", "h,buf->b", ped, k) == true
+    local v = Fall.v; if v then call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", ped, v[1], v[2], v[3]) end
+end
+-- What the crash costs, of his full health; a fifth of it is always left. The landing itself costs nothing more: until v0.17.0 it came on top, unprotected, and killed
+function Fall.hurt(ped, t)
+    if not Fall.hurtAt or t < Fall.hurtAt then return end
+    local h = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", ped) or 0
+    if Fall.goal then
+        log(string.format("the crash cost %d of %d health, %d left%s", Fall.h0 - h, Fall.h0, h, Fall.guarded and ", protected until he is up again" or "")); Fall.hurtAt = nil; Fall.goal = nil; Fall.h0 = nil; return
+    end
+    local most = call("ENTITY::GET_ENTITY_MAX_HEALTH", "h,b->i32", ped, false) or 0;
+    local goal = math.floor(math.max(most * 0.2, h - most * Fall.share))
+    if most <= 0 or goal >= h then Fall.hurtAt = nil; return end
+    Fall.h0 = h; Fall.goal = goal; Fall.hurtAt = t + 0.1; call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", ped, goal, ped, false, false)
+end
+function Fall.finish(ped, why)
+    if not Fall.t0 then return end
+    log(string.format("%s after %.1f s", why, now() - Fall.t0))
+    if Fall.stopAt then stopAnim(ped, 0.1) end
+    Fall.t0 = nil; Fall.still = nil; Fall.stopAt = nil; Fall.limpAt = nil; Fall.hurtAt = nil; Fall.h0 = nil; Fall.goal = nil; Fall.v = nil; Fall.limp = nil; Fall.guard(ped, false); invincible(ped, false)
+end
+function Fall.tick(ped, t)
+    if not Fall.t0 then return end
+    if B.on or Fall.ped ~= ped then
+        Fall.guard(ped, false)
+        Fall.t0 = nil; Fall.goal = nil; Fall.hurtAt = nil; Fall.h0 = nil; Fall.v = nil; Fall.stopAt = nil; Fall.limpAt = nil; return
+    end
+    local age = t - Fall.t0
+    if call("ENTITY::IS_ENTITY_DEAD", "h->b", ped) == true then Fall.finish(ped, "dead"); return end
+    Fall.hurt(ped, t)
+    if not Fall.limp then
+        if call("PED::IS_PED_RAGDOLL", "h->b", ped) == true then -- the body physics have him: once more the speed, and the turn
+            Fall.limp = t; Fall.limpAt = nil; stopAnim(ped, 0.1); Fall.stopAt = nil
+            local v, w = Fall.v, Fall.spin
+            if v and age < 0.6 then call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", ped, v[1], v[2], v[3] - 9.8 * age); call("ENTITY::SET_ENTITY_ANGULAR_VELOCITY", "h,v3->", ped, w[1], w[2], w[3]) end
+            Fall.v = nil; log(string.format("tumbling, limp %.2f s after the crash, try %d", age, Fall.tries))
+        elseif Fall.limpAt then -- the falling clip plays instead; ask again at its end
+            if t >= Fall.limpAt then Fall.limpAt = nil; Fall.v = nil; Fall.ask(ped); Fall.stopAt = t + 0.25; Fall.tries = 99 end
+        elseif Fall.tries < 6 then if t >= Fall.askAt then Fall.ask(ped) end
+        elseif Fall.tries < 99 then
+            Fall.tries = 98; log("the game does not let him go limp, he falls with the clip")
+            if have("fall_fly") then play(ped, "fall_fly", 0.15, false); Fall.stopAt = nil; Fall.limpAt = t + 1.1 else stopAnim(ped, 0.1); Fall.stopAt = nil; Fall.tries = 99 end
+        end
+    end
+    if Fall.stopAt and t >= Fall.stopAt then Fall.stopAt = nil; stopAnim(ped, 0.1) end
+    if age < 0.8 or t < (Fall.nextAt or 0) then return end
+    Fall.nextAt = t + 0.2
+    if call("PED::IS_PED_SWIMMING", "h->b", ped) == true then Fall.finish(ped, "swimming"); return end
     local vx, vy, vz = call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", ped, -1)
     local still = vx and len({ vx, vy or 0, vz or 0 }) < 1.5
-    if not still then Fall.still = nil elseif not Fall.still then Fall.still = now() end
-    if (Fall.still and now() - Fall.still > 0.8) or age > 40 then
-        Fall.t0 = nil; Fall.still = nil; invincible(ped, false)
-        log(string.format("down again after %.1f s", age))
-    end
+    if not still then Fall.still = nil elseif not Fall.still then Fall.still = t end
+    local limp = call("PED::IS_PED_RAGDOLL", "h->b", ped) == true or call("TASK::IS_PED_GETTING_UP", "h->b", ped) == true
+    if Fall.still and t - Fall.still > 0.8 and not limp then Fall.finish(ped, "on his feet again") elseif Fall.still and t - Fall.still > 15 then Fall.finish(ped, "still lying there") elseif not Fall.still and age > 60 then Fall.finish(ped, "still falling, no longer watched") end
+end
+-- Poles, trees and corners pass beside the one ray in the middle: a second one looks ahead at his left, his right and his head by turns, and stays where it sees something
+function Fall.feeler(ped, step) -- hit, normal, vehicle's speed
+    local speed, l = len(B.v), len(step); if speed < 8 or Fall.mode == "off" then return nil end
+    local dir = unit(B.v); local side = unit(cross(dir, { 0, 0, 1 }), { 1, 0, 0 })
+    local o = Fall.feel == 1 and add(mul(side, 0.38), { 0, 0, -0.3 }) or Fall.feel == 2 and add(mul(side, -0.38), { 0, 0, -0.3 }) or { 0, 0, 0.55 }
+    local a = add(B.p, o); local hit, n, d, what = ray(a, add(a, dir, l * 4 + 0.7), ped); if hit and Wand.tows(what) then hit = nil end
+    if not hit then Fall.feel = Fall.feel % 3 + 1; return nil end
+    if n[3] > 0.65 or dot(n, dir) > -0.05 then Fall.feel = Fall.feel % 3 + 1; return nil end
+    if d > l + 0.7 then return nil end -- not there yet: this one is asked again next time
+    Fall.feel = Fall.feel % 3 + 1
+    return hit, n, carSpeed(what)
 end
 
 -- ---- flight ----
 -- One step of flying with the controller: turns the broom, moves the nose and the camera.
 -- Returns the speed to go to, how fast to get there, the lift and the stick's up / down.
+function Wand.stop(why)
+    if Wand.on then log(string.format("both hands on the broom again (%s), %.0f m/s", why, len(B.v))) end
+    Wand.on = nil; Wand.course = nil; Wand.left = nil; UI.single = nil
+end
+function Wand.tick(dt) -- before the flight step
+    local on = now() - Wand.askAt < 1 and Wand.free()
+    if on and not Wand.on then
+        Wand.on = true; Wand.left = nil; Wand.speed = len(B.v)
+        if not Wand.course then Wand.course = B.yaw; Wand.nose = B.plane and B.nose or math.asin(math.clamp(B.v[3] / math.max(len(B.v), 3), -0.8, 0.8)) end
+        Wand.yaw = Aim.yaw or B.yaw; Wand.pitch = Aim.pitch or 0
+        log(string.format("one hand off the broom for the wand, %.0f m/s", len(B.v)))
+    elseif Wand.on and not on then Wand.on = nil; Wand.left = now(); Wand.did = 0; log(string.format("back to flying, %.0f m/s", len(B.v))) end
+    if Wand.left and now() - Wand.left > 0.45 then Wand.left = nil; Wand.course = nil end
+    Wand.k = math.clamp(Wand.k + (Wand.on and dt / 0.25 or -dt / 0.45), 0, 1); UI.single = Wand.on
+    if Wand.course then Wand.nose *= math.exp(-(Wand.nose < 0 and 1 or 0.5) * dt) end -- he looks elsewhere: a dive levels out by itself
+end
+function Wand.swing(yaw, pitch) -- after aiming the view swings back to the nose in 0.4 s: how much of what is left goes in this frame
+    if not Wand.left then return 0, 0 end
+    local q = math.clamp((now() - Wand.left) / 0.4, 0, 1); q = q * q * (3 - 2 * q); local k = Wand.did >= 1 and 0 or (q - Wand.did) / (1 - Wand.did); Wand.did = q
+    return yaw * k, pitch * k
+end
 local function planeStep(dt, stage, top)
     local x, pull = soft(UI.pull("right") - UI.pull("left")), soft(UI.pull("up") - UI.pull("down"))
     if flipNose then pull = -pull end
@@ -1413,6 +1835,7 @@ local function planeStep(dt, stage, top)
     local s = len(B.v)
     local still = 1 - math.clamp((s - 3) / (PLANE.hover - 3), 0, 1) -- 1 = hovering, 0 = flying like a plane
     -- roll, and the turn that comes from it; standing still the stick turns him on the spot
+    if B.drift and gas > 0.02 or Wand.on then gas = 0 end
     local wantBank = x * PLANE.bank * (1 - 0.65 * still)
     B.bank = lerp(B.bank or 0, wantBank, 1 - math.exp(-PLANE.bankIn * dt))
     local banked = B.bank / PLANE.bank
@@ -1431,18 +1854,23 @@ local function planeStep(dt, stage, top)
     if B.boosting then go, by = top, CFG.accel * CFG.boostAccel
     elseif gas > 0.02 then go, by = gas * top, CFG.accel
         if s > go then by = PLANE.coast * 2.45 end
+    elseif Wand.on then go, by = Wand.speed, CFG.accel -- the trigger casts: he keeps the speed he came with
     else go, by = 0, PLANE.coast * (s > CFG.cruise and 1.23 or 1) + 2.5 * still end
     go *= 1 - PLANE.slope * math.sin(B.nose)
     if brake > 0.02 and not B.boosting then
+        if s >= 0.4 and s > 3 then B.backing = false end
         if s < 0.4 and not B.braked then B.backing = true end -- backwards only with a fresh pull once he has stopped
         go = B.backing and -brake * CFG.cruise * STEER.reverse or 0; by = B.backing and CFG.accel or PLANE.brake * brake
-        B.braked = true
+        B.braked = true; if Wand.on then Wand.speed = math.min(Wand.speed, s) end
     else B.braked = false; B.backing = false end
     -- camera: behind the broom; the right stick looks around and lets go again
     local look = B.look or { 0, 0, 0 }; B.look = look
     local lx, ly = UI.axis("RX"), UI.axis("RY")
     lx = math.abs(lx) > 0.12 and lx or 0; ly = math.abs(ly) > 0.12 and ly or 0 -- a worn stick must not creep
-    if lx ~= 0 or ly ~= 0 then
+    if Wand.on then -- the stick aims, finer than it looks around; the view stays on the target while the broom turns
+        Wand.yaw = wrap(Wand.yaw - lx * (0.35 + 0.65 * math.abs(lx)) * 2.1 * dt); Wand.pitch = math.clamp(Wand.pitch + ly * (0.35 + 0.65 * math.abs(ly)) * 1.4 * dt, -1.2, 1.2)
+    elseif Wand.left then local a, b = Wand.swing(look[1], look[2]); look[1] -= a; look[2] -= b
+    elseif lx ~= 0 or ly ~= 0 then
         look[1] = wrap(look[1] - lx * 2.6 * dt); look[2] = math.clamp(look[2] + ly * 1.6 * dt, -0.9, 0.9); look[3] = now()
     elseif now() - look[3] > 0.9 and s > 2 then
         local k = math.exp(-3 * math.min(1, now() - look[3] - 0.9) * dt); look[1] *= k; look[2] *= k -- lets go softly
@@ -1455,15 +1883,41 @@ local function planeStep(dt, stage, top)
         B.camTilt += (w * w * (B.nose * 0.85 - B.camNose) - 2 * w * (B.camTilt - B.noseRate * 0.85 * PLANE.lead)) * h
         B.camNose += B.camTilt * h
     end
-    Aim.yaw = wrap(B.camYaw + look[1]); Aim.pitch = math.clamp(B.camNose + look[2], -1.2, 1.2)
+    if Wand.on then look[1] = angleDiff(B.camYaw, Wand.yaw); look[2] = Wand.pitch - B.camNose; look[3] = now() end
+    Aim.low = 0; Aim.yaw = wrap(B.camYaw + look[1]); Aim.pitch = math.clamp(B.camNose + look[2], -1.2, 1.2)
     Aim.off = wrap(Aim.yaw - Aim.cam); Aim.tilt = Aim.pitch - Aim.rx -- the mouse takes over from here
     return go, by, pull * CFG.climb * still, pull, still
 end
 
+function Stop.note(what, s, speed, extra)
+    Stop.lines += 1; if Stop.lines > 80 then return end
+    log(string.format("%s: %.0f to %.0f m/s in %.1f s, nose turned %.0f degrees, %s%s", what, s.v, speed, now() - s.at, math.deg(s.turn), B.plane and "controller" or "keyboard", extra or ""))
+end
+function Stop.tick(dt, hold, x) -- after the step: lean, sound, vapour, log
+    local speed = len(B.v); local d = Stop.yaw and angleDiff(Stop.yaw, B.yaw) or 0; Stop.yaw = B.yaw
+    local s = Stop.now
+    if hold and not s and speed > 3 then s = { at = now(), v = speed, turn = 0 }; Stop.now = s; if speed > 6 then sound("climb", 3, math.clamp(speed / 30, 0.45, 0.95), 0, 0.5) end end
+    if s then s.turn += d; if not hold or speed < 0.6 then if now() - s.at > 0.12 and not s.drift then Stop.note("brake", s, speed) end; if not hold then Stop.now = nil else s.drift = true end end end
+    local w = Stop.slide
+    if B.drift and not w then w = { at = now(), v = speed, turn = 0 }; Stop.slide = w; if s then s.drift = true end; sound("roll", 3, 0.75, x * 0.6, 0.6) end
+    if w then w.turn += d; if not B.drift then Stop.slide = nil; if now() - w.at > 0.12 then Stop.note("drift", w, speed, B.slingUntil and now() < B.slingUntil and ", shot out of it" or ", no kick") end end end
+    Stop.k = lerp(Stop.k, hold and not B.drift and math.clamp(speed / 9, 0, 1) or 0, 1 - math.exp(-(hold and 14 or 5) * dt))
+    Stop.drift = lerp(Stop.drift, B.drift and 1 or 0, 1 - math.exp(-9 * dt))
+    if (Stop.k > 0.35 or Stop.drift > 0.4) and speed > 7 and now() >= Stop.at and vise.exports.has("wand.water") then Stop.at = now() + 0.035 -- vapour torn off in front of him: the wand script draws it, as the wake
+        local fx, fy = B.v[1] / speed, B.v[2] / speed; local side = (math.random() - 0.5) * 1.6; local b = math.clamp(speed / 30, 0.35, 1)
+        pcall(vise.exports.call, "wand.water", "mist", B.p[1] + fx * 0.9 - fy * side, B.p[2] + fy * 0.9 + fx * side, B.p[3] - 0.5, fx * speed * 0.55, fy * speed * 0.55, 0.6, 0.4, 1.5 + b, 0.45, 0.5, 0.2 * b)
+    end
+end
 local function fly(ped, dt)
     if not aimTick() then return end
     local f, r = camera(); if not f then return end
+    Wand.tick(dt)
     local x, y = stick(B.boosting)
+    local held = UI.pull("back"); if B.walkStick and UI.onPad() then held = 0 end
+    local hold = flightCam.enabled and held > 0.25 and now() >= (B.recoveryUntil or 0) -- the brake wins over W and boost
+    if not hold then Stop.held = nil elseif Stop.held == nil then Stop.held = len(B.v) > 3 end -- begun at speed: it ends in a hover; backwards only with a fresh pull
+    local stops = hold and Stop.held == true
+    if stops and y > -held then y = -held end
     local up = UI.down("up") and 1 or 0
     local down = UI.down("down") and 1 or 0
     local plane = flightCam.enabled and UI.onPad() -- flying with the controller
@@ -1472,7 +1926,7 @@ local function fly(ped, dt)
         B.nose = len(B.v) > 3 and math.asin(math.clamp(B.v[3] / len(B.v), -0.8, 0.8)) or 0
     end
     B.plane = plane
-    local wantBoost = UI.down("boost") and (plane or y > 0.2) and now()>=(B.recoveryUntil or 0)
+    local wantBoost = not stops and UI.down("boost") and (plane or y > 0.2) and now()>=(B.recoveryUntil or 0)
 
     -- boost meter
     if endlessBoost then B.meter = 1; B.boostLocked = false end
@@ -1484,9 +1938,19 @@ local function fly(ped, dt)
 
     local classic = not flightCam.enabled   -- K (game camera): old camera-relative flying
     -- W + A is full speed and full turn, not 70 % of each
-    local mag, big = math.sqrt(x * x + y * y), math.max(math.abs(x), math.abs(y), 0.001)
+    local mag, big = math.min(1, math.sqrt(x * x + y * y)), math.max(math.abs(x), math.abs(y), 0.001)
     local steer, throttle = x / big * mag, math.abs(y) > 0.15 and (y > 0 and mag or -mag) or 0
     local stage = B.boosting and STEER.boost or len(flat(B.v)) < 4 and STEER.hover or STEER.fly
+    local D, fast = STEER.drift, len(flat(B.v))
+    local wants = stops and math.abs(UI.pull("right") - UI.pull("left")) > (plane and 0.4 or 0.3)
+    if wants and fast > (B.drift and D.till or D.from) then
+        if not B.drift then B.drift = now() end
+        stage = D
+    elseif B.drift then
+        if now() - B.drift > 0.25 and (UI.pull("fwd") > 0.3 or UI.down("boost")) then B.slingUntil = now() + D.out; sound("boost", 4, 0.8, 0, 0.5) end
+        if not wants or fast <= D.till then B.drift = nil end
+    end
+    local sling = not B.drift and now() < (B.slingUntil or 0)
     if classic then
         Aim.off = 0
         local want = add(mul(f, y * top), r, x * top * 0.6)
@@ -1502,22 +1966,27 @@ local function fly(ped, dt)
         if plane then pSpeed, pRate, pLift, pStick, still = planeStep(dt, stage, top) else
         local maxTurn = math.rad(stage.turn)
         local react = math.abs(steer) < 0.05 and stage.react * STEER.release or stage.react
-        B.keyRate = lerp(B.keyRate or 0, -steer * maxTurn, 1 - math.exp(-react * dt))
+        B.keyRate = lerp(B.keyRate or 0, -(B.drift and math.sign(steer) or steer) * maxTurn, 1 - math.exp(-react * dt))
         if math.abs(B.keyRate) < 0.002 then B.keyRate = 0 end
-        Aim.off = wrap(Aim.off + B.keyRate * dt); Aim.yaw = wrap(Aim.yaw + B.keyRate * dt)
+        if Wand.course then -- the mouse has the wand: A and D turn the course, the view stays where he aims
+            Wand.course = wrap(Wand.course + B.keyRate * dt)
+            local a, b = Wand.swing(angleDiff(Aim.yaw, Wand.course), Wand.nose - Aim.pitch)
+            if a ~= 0 or b ~= 0 then Aim.off = wrap(Aim.off + a); Aim.yaw = wrap(Aim.yaw + a); Aim.low += b; Aim.pitch += b end
+        else Aim.off = wrap(Aim.off + B.keyRate * dt); Aim.yaw = wrap(Aim.yaw + B.keyRate * dt) end
         local cap = maxTurn * STEER.mouseMax
-        local wantRate = math.clamp(angleDiff(B.yaw, Aim.yaw) * STEER.mouse + B.keyRate, -cap, cap)
+        local wantRate = math.clamp(angleDiff(B.yaw, Wand.course or Aim.yaw) * STEER.mouse + B.keyRate, -cap, cap)
         B.yawRate = lerp(B.yawRate or 0, wantRate, 1 - math.exp(-stage.react * 2 * dt))
         B.yaw = wrap(B.yaw + B.yawRate * dt)
         end
         -- 2. speed along the nose; turning never costs speed
-        local np = plane and B.nose or Aim.pitch
+        local np = plane and B.nose or Wand.course and Wand.nose or Aim.pitch
         local cp = math.cos(np)
         local nose = { -math.sin(B.yaw) * cp, math.cos(B.yaw) * cp, math.sin(np) }
         local speed = pSpeed or throttle >= 0 and throttle * top or throttle * CFG.cruise * STEER.reverse
         if now() < (B.recoveryUntil or 0) then speed *= .3 end
         local idle = y == 0 and up == 0 and down == 0
         local rate = pRate or idle and CFG.brake * (len(B.v) > CFG.cruise and 1.25 or 1) or (B.boosting and CFG.accel * CFG.boostAccel or CFG.accel)
+        if B.drift then speed = 0; rate = D.brake + 0.08 * fast elseif stops and not plane then speed = 0; rate = STEER.halt * math.min(1, held * 1.2) elseif sling and speed > 0 then rate *= D.kick end
         local lift = B.lift or 0
         if plane then -- the rest of the flight code sees the stick as climb and dive only while he hovers
             up = still > 0.5 and math.max(pStick, 0) or 0; down = still > 0.5 and math.max(-pStick, 0) or 0
@@ -1528,9 +1997,14 @@ local function fly(ped, dt)
         local ns = along < 0 and -s or s
         ns += math.clamp(speed - ns, -rate * dt, rate * dt)
         local wantDir = mul(nose, ns < 0 and -1 or 1)
-        local dir = s > 0.3 and unit(add(mul(unit(v), math.exp(-stage.grip * dt)), wantDir, 1 - math.exp(-stage.grip * dt)), wantDir) or wantDir
+        local grip = sling and 9 or stage.grip
+        if B.drift and ns >= 0 then -- he slides on; the way he goes follows the nose only slowly, and never turns him backwards
+            wantDir = nose; ns = math.max(s - rate * dt, 0)
+        end
+        local dir = s > 0.3 and unit(add(mul(unit(v), math.exp(-grip * dt)), wantDir, 1 - math.exp(-grip * dt)), wantDir) or wantDir
         local side = add(dir, wantDir, -dot(dir, wantDir)); local slip = len(side) * math.abs(ns)
-        if slip > STEER.slide and dot(dir, wantDir) > 0 then dir = unit(add(wantDir, side, STEER.slide / slip), wantDir) end
+        local most = B.drift and D.slide or sling and 12 or STEER.slide
+        if slip > most and dot(dir, wantDir) > 0 then dir = unit(add(wantDir, side, most / slip), wantDir) end
         B.v = mul(dir, math.abs(ns)); B.v[3] += lift; B.lifted = lift
     end
 
@@ -1539,43 +2013,62 @@ local function fly(ped, dt)
     B.bob = hover and math.sin(now() * 2.2) * 0.08 or 0
 
     -- collision: move, stop at walls, slide along them
-    local step = mul(B.v, dt); local nextP = add(B.p, step)
-    local hit, n, d, what = ray(B.p, add(nextP, unit(step), 0.6), ped)
+    local step = mul(B.v, dt)
+    local sweep = Guest.sweepStep(dt); if sweep then step = add(step, sweep) end -- not part of his speed: touching something sideways is no crash
+    local nextP = add(B.p, step)
+    local hit, n, d, what = ray(B.p, add(nextP, unit(step), 0.6), ped); if hit and Wand.tows(what) then hit = nil end
     if hit and len(step) > 1e-4 then
+        Guest.sweepEnd("something was in the way")
         local base=carSpeed(what)
         local incoming=math.max(0,-dot(base and add(B.v,base,-1) or B.v,n))
         if base and now()-(B.carLog or 0)>1 then B.carLog=now();log(string.format("flew into a vehicle, %.0f m/s",incoming)) end
-        -- Thrown off: a boost straight into something solid. Glancing hits count only for their inward part.
-        if CFG.knockOff>0 and incoming>=CFG.knockOff and incoming>=.7*len(B.v) and now()-(B.onSince or 0)>2 then
-            B.p=add(hit,n,.8);thrownOff(ped,n,incoming);return
-        end
+        -- Thrown off: straight into something solid. Glancing hits count only for their inward part.
+        if Fall.check(n,incoming,base) then B.p=add(hit,n,.8);Fall.off(ped,n,incoming,base);return end
         collisionReaction(ped,n,incoming)
         nextP = add(hit, n, 0.6)
         B.v = add(B.v, n, incoming); B.lift = 0; B.lifted = 0
     end
+    if not hit then
+        local at, fn, fbase = Fall.feeler(ped, step)
+        if at then
+            Guest.sweepEnd("something was in the way")
+            local incoming = math.max(0, -dot(fbase and add(B.v, fbase, -1) or B.v, fn))
+            if Fall.check(fn, incoming, fbase) then Fall.off(ped, fn, incoming, fbase); return end
+            collisionReaction(ped, fn, incoming)
+            nextP = add(nextP, fn, 0.12); B.v = add(B.v, fn, incoming); B.lift = 0; B.lifted = 0
+        end
+    end
+    if Fall.people(ped, step) then return end
+    local dive = Fall.LIMITS[Fall.mode]
+    if dive and B.v[3] < -5 and len(B.v) >= dive.water and now() - (B.onSince or 0) > 2 then
+        local sea = Fall.waterAt(nextP)
+        if sea and nextP[3] < sea - 0.1 and B.p[3] > sea - 2 then B.p = { nextP[1], nextP[2], sea }; Fall.off(ped, { 0, 0, 1 }, -B.v[3], nil, sea); return end
+    end
     legsRead(ped, dt)
     local struck, sn, sbase, sincoming = carsHit(ped, nextP, dt)
     if struck then
-        nextP = struck
+        Guest.sweepEnd("a vehicle was in the way"); nextP = struck
         log(string.format("hit by a vehicle, %.0f m/s", sincoming))
-        if CFG.carThrow > 0 and sincoming >= CFG.carThrow and now() - (B.onSince or 0) > 2 then
-            B.p = nextP; thrownOff(ped, sn, sincoming, sbase); return
+        if Fall.mode ~= "off" and sincoming >= CFG.carThrow and now() >= Wand.spare and now() - (B.onSince or 0) > 2 then
+            B.p = nextP; Fall.off(ped, sn, sincoming, sbase); return
         end
         collisionReaction(ped, sn, sincoming)
         B.v = add(B.v, sn, sincoming + 1.5); B.lift = 0; B.lifted = 0
     end
     -- ground below: keep the feet above it, land when slow and going down
     if Seat.from == nil then nextP = legsPush(ped, nextP) end -- not while he is still climbing on
+    if not nextP then return end -- that was a crash
     local low = Legs.low
     local g = ray(add(nextP, { 0, 0, 0.2 }), add(nextP, { 0, 0, -low - 0.4 }), ped)
     if g then
         local floor = g[3] + low
+        if nextP[3] < floor and Fall.check({ 0, 0, 1 }, -B.v[3]) then nextP[3] = floor; B.p = nextP; Fall.off(ped, { 0, 0, 1 }, -B.v[3]); return end
         if nextP[3] < floor then nextP[3] = floor; if plane then B.nose = math.max(B.nose, 0) end; if B.v[3] < 0 then B.v[3] = 0; B.lift = 0; B.lifted = 0 end end
         -- never while he is getting on; and the stick held forward to get going must not land him before he has flown
         local settle = now() - (B.onSince or 0) > 1.5 and (down > (plane and 0.3 or 0) and (B.flown or not plane) or plane and B.braked and not B.backing)
         if settle and len(flat(B.v)) < CFG.landSpeed and nextP[3] - g[3] < low + 0.2 then B.p = nextP; dismount(ped, "landed", true); return end
     end
-    B.p = nextP
+    B.p = nextP; if Guest.sw and Guest.sw.t >= Guest.SWEEP.time then Guest.sweepEnd("whole") end
     if not B.flown and (len(B.v) > 6 or B.p[3] - (B.startZ or B.p[3]) > 3) then B.flown = true end
     seatTick(ped)
 
@@ -1589,14 +2082,15 @@ local function fly(ped, dt)
         B.roll = lerp(B.roll, math.clamp(-math.deg(turn) * 1.2, -CFG.bankMax, CFG.bankMax) * math.min(1, hs / 8), dt * 4)
         lean = math.clamp(-math.deg(turn) / 25, -1, 1)
     elseif plane then
-        B.roll = B.bank; lean = math.clamp(B.bank / PLANE.bank * 1.1, -1, 1)
+        B.roll = B.bank * (1 + 0.25 * Stop.drift); lean = math.clamp(B.bank / PLANE.bank * 1.1, -1, 1)
     else
         lean = math.clamp(-B.yawRate / math.rad(stage.turn), -1, 1)
-        local bank = lean * STEER.bank * math.clamp(hs / 10, 0.25, 1)
+        local bank = lean * STEER.bank * math.clamp(hs / 10, 0.25, 1) * (B.drift and STEER.drift.bank or 1)
         B.roll = lerp(B.roll, bank, 1 - math.exp(-dt * (math.abs(bank) > math.abs(B.roll) and 6 or 4)))
     end
     local steepest = plane and PLANE.show or CFG.pitchMax
-    B.pitch = lerp(B.pitch, math.clamp(math.deg(math.atan2(B.v[3], math.max(hs, 4))), -steepest, steepest), dt * (plane and 8 or 4))
+    Stop.tick(dt, stops, x); local rear = STEER.rear * Stop.k + 11 * Stop.drift
+    B.pitch = lerp(B.pitch, math.clamp(math.deg(math.atan2(B.v[3], math.max(hs, 4))), -steepest, steepest) + rear, math.min(1, dt * (rear > 1 and 11 or plane and 8 or 4)))
     place()
     local fwdAmt = dot(flat(B.v), { -math.sin(B.yaw), math.cos(B.yaw), 0 })
     B.anim = B.anim or {}
@@ -1607,12 +2101,15 @@ local function fly(ped, dt)
     st.vy = (up - down); st.side = x
     st.turn = lean; st.climb = math.clamp(B.v[3] / math.max(hs, 4), -1, 1)
     st.boost = B.boosting
-    st.idle = x == 0 and y == 0 and up == 0 and down == 0
+    st.idle = not Wand.on and x == 0 and y == 0 and up == 0 and down == 0
     st.creep = hs < (st.creep and 8 or 6)
     st.fast = hs > CFG.cruise * (st.fast and 0.6 or 0.75)
-    local rollL, rollR = UI.hit("roll_l"), UI.hit("roll_r")
-    if (B.boosting or st.fast) and (rollL or rollR) and not (A.id and A.id:find("roll") and not animDone(150)) then
+    local rollL, rollR = not Wand.on and UI.hit("roll_l"), not Wand.on and UI.hit("roll_r")
+    if Guest.posed() and A.id == Guest.id then
+        if (B.boosting or st.fast) and (rollL or rollR) and Guest.sweep(rollL and -1 or 1) then sound("roll", 3, 0.8, rollL and -0.6 or 0.6, 0) end
+    elseif (B.boosting or st.fast) and (rollL or rollR) and not (A.id and A.id:find("roll") and not animDone(150)) then
         st.roll = B.boosting and (rollL and "rolll" or "rollr") or rollL and "fastroll_l" or "fastroll_r"
+        Guest.clips = (Guest.clips or 0) + 1; log(string.format("barrel roll %s", rollL and "left" or "right"))
         if not B.boosting and not have(st.roll) then st.roll = rollL and "rolll" or "rollr" end
         sound("roll", 3, 0.8, rollL and -0.6 or 0.6, 0.8)
     end
@@ -1675,7 +2172,7 @@ local function standbyTick(ped, t)
     if not carrierTick(ped) then return end
     local x, y, z = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true); if not x then return end
     if Stand.n <= #Stand.sounds then -- first use of the sound engine and of each file costs a moment: spend it here, silently
-        if soundOn and vise.audio and vise.audio.play_at then
+        if vise.audio and vise.audio.play_at then
             local ok, id = pcall(vise.audio.play_at, SND.dir .. Stand.sounds[Stand.n] .. ".wav", 0, 1, 0, { near = 1, far = SND.FAR, volume = 0 })
             if ok and id then pcall(vise.audio.stop, id) end
         end
@@ -1726,11 +2223,6 @@ local Do = { -- what the keys and the settings page switch; each returns the lin
     endless = function()
         endlessBoost = not endlessBoost; saveDue = now() + 0.6
         return "Unlimited boost " .. (endlessBoost and "on" or "off")
-    end,
-    sound = function()
-        soundOn = not soundOn; saveDue = now() + 0.6; SND.fails = 0
-        if not soundOn then soundStop() end
-        return "Broom sounds " .. (soundOn and "on" or "off")
     end,
 }
 -- Flying low: a wake on water, a little dust over ground (GTA's own effect).
@@ -1824,10 +2316,11 @@ local function sprayTick(ped, t)
     if kind ~= "water" then Spray.last = nil end
     if not k then return end
     local high, more = p[3] - Spray.z, (Spray.id or Spray.last) and 1.25 or 1 -- a little slack, so it does not flicker on and off
+    local hard = math.max(Stop.k, Stop.drift); more *= 1 + 1.2 * hard
     if high > k.low * more or speed < k.fast / more then sprayStop(); Spray.last = nil; return end
-    local much = math.clamp((1 - high / (k.low * 1.25)) * math.min(1, speed / 30), 0, 1)
+    local much = math.clamp((1 - high / (k.low * 1.25 * (1 + 1.2 * hard))) * math.min(1, speed / 30 + 0.6 * hard), 0, 1)
     if kind == "water" then wakeTick(speed, much ^ 0.6); return end
-    local size = lerp(k.size[1], k.size[2], much)
+    local size = lerp(k.size[1], k.size[2], much) * (1 + 0.9 * hard)
     local x, y, z = p[1] + math.sin(B.yaw) * 0.6, p[2] - math.cos(B.yaw) * 0.6, Spray.z + 0.05
     if not Spray.id then
         if t >= Spray.next then Spray.next = t + 0.25; sprayStart(kind, t, x, y, z, B.yaw, size) end
@@ -1839,7 +2332,7 @@ end
 -- The help card: once, the first time he walks around with the mod installed.
 local Card = { moved = 0, at = 0 }
 local function cardRows()
-    local rows = { { "BROOMS" }, { "Get on or off", UI.name("mount") }, { "Go", UI.name("fwd") }, { "Boost", UI.name("boost") }, { "Choose a broom, settings", UI.name("menu") } }
+    local rows = { { "BROOMS" }, { "Get on or off", UI.name("mount") }, { "Call your broom", Fall.calls and "hold " .. UI.name("mount") or "off" }, { "Go", UI.name("fwd") }, { "Boost", UI.name("boost") }, { "Choose a broom, settings", UI.name("menu") } }
     if vise.exports.has("wand.key") then
         rows[#rows + 1] = { "SPELLS" }
         for _, r in ipairs({ { "Wand out or away", "draw" }, { "Cast, hold to keep it going", "cast" }, { "Next spell", "next" }, { "Spells menu", "menu" } }) do
@@ -1869,13 +2362,12 @@ UI.setup({
             key("menu") .. " for brooms, settings and keys" }
     end,
     say = function(what) say(what, 4) end,
-    canOpen = function() return not vise.exports.has("wand.menu") or vise.exports.call("wand.menu") ~= true end, -- the spells menu is open
+    canOpen = function() if Wand.on and UI.onPad() then return false end; return not vise.exports.has("wand.menu") or vise.exports.call("wand.menu") ~= true end, -- the spells menu is open
     selected = function() return broom.selected end,
     pick = pickBroom,
     settings = {
         { label = "Unlimited boost", value = function() return onOff(endlessBoost) end, run = function() Do.endless() end },
         { label = "Controller: flip nose up and down", value = function() return onOff(flipNose) end, run = function() flipNose = not flipNose; saveDue = now() + 0.6 end },
-        { label = "Broom sounds", value = function() return onOff(soundOn) end, run = function() Do.sound() end },
         { label = "Flight camera", value = function() return onOff(flightCam.enabled) end, run = function() Do.camera() end },
         { label = "Camera distance", value = function() return CAMERA_PRESETS[flightCam.preset].name end, run = function() Do.distance() end },
         { label = "Adjust your grip on this broom", value = function() return B.on and "start" or "get on first" end, closes = true,
@@ -1886,6 +2378,8 @@ UI.setup({
                 saveDue = now() + 0.6
                 return "The grip is back to normal"
             end },
+        { label = "Hold the button to call the broom", value = function() return onOff(Fall.calls) end, run = function() Fall.calls = not Fall.calls; saveDue = now() + 0.6; if not Fall.calls then Call.stop("switched off") end end },
+        { label = "Crashes", value = function() return Fall.mode == "deadly" and "full, can kill" or Fall.mode end, run = function() Fall.mode = Fall.mode == "full" and "light" or Fall.mode == "light" and "off" or Fall.mode == "off" and "deadly" or "full"; saveDue = now() + 0.6 end },
         { label = "Spray and dust when flying low", value = function() return onOff(sprayOn) end, run = function() sprayOn = not sprayOn; saveDue = now() + 0.6 end },
         { label = "Show the help card", value = function() return "show" end, closes = true, run = function() Card.want = true end },
     },
@@ -1932,6 +2426,7 @@ local last = nil
 vise.on_tick(function()
     local t = now(); local dt = math.clamp(last and t - last or 1 / 30, 1 / 240, 0.1); last = t
     local ped = playerPed(); if not ped then return end
+    UI.order = B.on and vise.exports.has("wand.riding"); if not B.on and (Wand.on or Wand.k > 0) then Wand.stop("off the broom"); Wand.k = 0; Aim.low = 0 end
     UI.tick(t, dt, B.on, B.meter, endlessBoost)
     if UI.isOpen() then for _, h in ipairs(ALIGN_BLOCK) do call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, false) end end
     if Card.want and not UI.isOpen() then Card.want = nil; UI.showCard(cardRows(), 25) end
@@ -1948,7 +2443,7 @@ vise.on_tick(function()
         end
         B.offPed = nil
     end
-    fallTick(ped)
+    Fall.tick(ped, t); Fall.looseTick(ped, t, dt); if next(Fall.hits) then Fall.hitsTick(t) end
     if flightCam.dying and t >= flightCam.dropAt then flightCamDrop() end
     if B.safe and t > B.safe then B.safe = nil; invincible(ped, false) end
 
@@ -1956,7 +2451,7 @@ vise.on_tick(function()
         B.wantTune = nil
         if B.alignHold then
             startEase(.25);B.alignHold=false;log("alignment hold off")
-        elseif A.c and A.loop then
+        elseif A.c and A.loop and not Guest.posed() then
             broom.settle=0;broom.fixed=nil;B.alignHold=true;B.v={0,0,0};B.boosting=false;B.bob=0;log("alignment hold on");UI.openGrip()
         else say("Wait until you sit on the broom, then try again", 3) end
     end
@@ -1979,7 +2474,17 @@ vise.on_tick(function()
     if saveDue and t >= saveDue then savePlacement(); if saveDue then saveDue = t + 5 end end
     if B.on and UI.hit("next") and not B.alignHold then pickBroom(broom.selected % #BROOMS + 1); say(NAMES[broom.selected], 2) end
 
-    local pressed = UI.hit("mount") or B.on and UI.hit("off")
+    local pressed = UI.hit("mount") and not (Wand.on and UI.onPad()) or B.on and UI.hit("off") -- LB is held for the wand: the D-pad changes the spell
+    if B.on or B.wantMount or not Fall.calls then Call.key = nil
+    elseif pressed then Call.key = t end
+    if Call.key then -- on foot: a short press gets on when it ends, a long one calls the broom
+        pressed = false
+        if not UI.down("mount") then Call.key = nil; pressed = true
+        elseif t - Call.key >= Call.hold then
+            Call.key = nil
+            if call("PED::IS_PED_IN_ANY_VEHICLE", "h,i32,i32,i32->b", ped, 0, 0, 1) then log("get out of the vehicle first") else Call.start(ped, t) end
+        end
+    end
 
     if B.on and B.ped ~= ped then
         local x, y, z = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
@@ -1995,7 +2500,7 @@ vise.on_tick(function()
     if B.on or B.wantMount then extraTick() end
     if Pre.done then chipsTick(ped, t) end
     if not B.on and not B.wantMount then
-        preloadTick(t); standbyTick(ped, t)
+        preloadTick(t); if Call.st then Call.tick(ped, t, dt) else standbyTick(ped, t) end
         if pressed then
             if call("PED::IS_PED_IN_ANY_VEHICLE", "h,i32,i32,i32->b", ped, 0, 0, 1) then log("get out of the vehicle first") return end
             B.wantMount = t
@@ -2022,7 +2527,7 @@ vise.on_tick(function()
         B.v={0,0,0};B.lift=0;B.lifted=0;B.boosting=false;B.bob=0;aimTick();place()
         HUD.meter=B.meter;HUD.boosting=false;soundTick(dt,0,0,false)
     else fly(ped,dt) end
-    if B.on then handAlignmentTick(ped,dt); broomTick(ped, dt); ribbonTick(dt); flightCamTick(ped, dt) end
+    if B.on then if not Guest.posed() then handAlignmentTick(ped,dt) end; broomTick(ped, dt); ribbonTick(dt); flightCamTick(ped, dt) end
     if t - (B.logT or 0) > 2 then
         B.logT = t
         log(string.format("flying %.0f %.0f %.0f, speed %.1f, boost %.0f%%", B.p[1], B.p[2], B.p[3], len(B.v), B.meter * 100))
@@ -2031,11 +2536,35 @@ end)
 
 vise.exports.provide("broom.riding", function() return B.on == true end)
 vise.exports.provide("broom.menu", UI.isOpen)
+-- For scripts that fly him without a visible broom. Ask at least twice a second, on foot too, so it is there from the first frame.
+vise.exports.provide("broom.cloak", function(on) Guest.cloakAt = on and now() or nil; return B.on and broom.visible == false end) -- true: hidden now
+vise.exports.provide("broom.pose", function(dict, clip, ms) -- a looping clip instead of the riding clips; broom.pose() ends it. true: it plays now
+    if type(dict) ~= "string" or type(clip) ~= "string" then Guest.id = nil; return false end
+    local id = "pose:" .. dict .. ":" .. clip
+    if Guest.id ~= id then Guest.dict = J(dict); Guest.clip = J(clip); Guest.ms = tonumber(ms) or 1000; Guest.id = id; Guest.askAt = nil end
+    Guest.poseAt = now()
+    return B.on and A.id == id
+end)
+-- For the wand script. aim(true): asked at least twice a second, he keeps heading and speed and takes his right hand off the handle; true when he does. It ends a second after the last asking.
+vise.exports.provide("broom.aim", function(on) Wand.askAt = on == true and B.on and now() or -9; return on == true and (Wand.on == true or Wand.free()) == true end)
+vise.exports.provide("broom.tow", function(h) if type(h) == "string" then Wand.tow = h; Wand.towAt = now() end end) -- what hangs on the wand: he does not bump into it
+vise.exports.provide("broom.spare", function(s) Wand.spare = now() + math.clamp(tonumber(s) or 0, 0, 3) end) -- a blast of his own: no vehicle flung about by it throws him off
+vise.exports.provide("broom.thrown", function() return Guest.thrown end) -- how often he was thrown off since the script started
+vise.exports.provide("broom.state", function() -- nil on foot; angles as the script uses them: yaw in radians, pitch and roll in degrees
+    if not B.on then return nil end
+    local st = B.anim or {}
+    return { x = B.p[1], y = B.p[2], z = B.p[3], vx = B.v[1], vy = B.v[2], vz = B.v[3], yaw = B.yaw, pitch = B.pitch, roll = B.roll,
+        hover = st.hover ~= false, boost = B.boosting == true, turn = st.turn or 0, climb = st.climb or 0, bumps = Guest.bumps, thrown = Guest.thrown,
+        posed = Guest.posed() and A.id ~= nil and A.id:sub(1, 5) == "pose:", hidden = broom.visible == false, model = BROOMS[broom.selected], clip = A.id, free = Wand.free(), aiming = Wand.on == true,
+        rollL = Guest.rollL, rollR = Guest.rollR, rolls = Guest.clips or 0, rollKind = Guest.sw and "sweep" or Guest.rollNow() and "roll" or nil, rollAt = Guest.sw and Guest.sw.t / Guest.SWEEP.time or Guest.rollNow(), rollSide = Guest.sw and Guest.sw.side or Guest.rollNow() and (A.id:sub(-1) == "l" and -1 or 1) or nil } -- rollKind "roll": his ordinary barrel roll without the sweep, rolls counts those -- rollL, rollR: sweeps so far; rollAt 0..1 and rollSide -1 left, 1 right only while one runs
+end)
 vise.on_unload(function()
     soundStop(); sprayStop(true)
     if saveDue then savePlacement() end
     local ped = playerPed()
-    if ped and B.on then dismount(ped, "script unloaded"); invincible(ped, false) elseif ped and Fall.t0 then invincible(ped, false) end
+    if ped and B.on then dismount(ped, "script unloaded"); invincible(ped, false) elseif ped and Fall.t0 then Fall.finish(ped, "script unloaded") end
+    Fall.guard(ped, false)
+    Fall.drop(); Call.stop("script unloaded")
     flightCamOff()
     broomDelete(); ribbonClear()
     for _, c in ipairs(Chips.list) do deleteEntity(c.h) end
@@ -2046,4 +2575,4 @@ end)
 vise.ui.on_hud(function() UI.draw(HUD) end)
 
 say(string.format("Broom Flight is ready: %s gets on, %s opens the menu", UI.name("mount"), UI.name("menu")), 12)
-log("loaded v0.15.1")
+log("loaded v0.18.0")

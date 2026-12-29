@@ -1,10 +1,10 @@
 """VI Brooms and Spells: installer and uninstaller. Started by Install.cmd and Uninstall.cmd.
-Builds the mod from your own Hogwarts Legacy and GTA VI, then copies it into your VODKA folder. The two game folders are only read."""
+Builds the mod from your own Hogwarts Legacy and GTA VI, then copies it into the folder of VODKA, Vodka Continued or Tequila. The two game folders are only read."""
 import argparse, datetime, hashlib, http.client, json, os, pathlib, re, shutil, struct, subprocess, sys, urllib.request, zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent; APP = HERE.parent.parent  # the unpacked download
 sys.path.insert(0, str(HERE))
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 VISE = dict(version="1.0.1", sha="a9ae6ee1613e7694533bcde234d1968ea126f23f9d5bcb9406055f05698d5cff", folder="VISE-Runner-Bundle-1.0.1-windows-x64",
             url="https://github.com/letilav0/VISE/releases/download/v1.0.1/VISE-Runner-Bundle-1.0.1-windows-x64.zip")
 OPENRAGE = dict(version="0.2.0", sha="0633b85f68acd25ee7643c19adfbb73c0c30a5cf9fac6d1a364e8dc1305926fa",
@@ -43,7 +43,16 @@ def read_json(p):
     try: return json.loads(pathlib.Path(p).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError): return {}
 
-def launcher(): return read_json(pathlib.Path(os.environ.get("APPDATA", "")) / "app.skuza.vodka/launcher-config.json").get("paths", {})
+RUNTIMES = {"vodka.exe": "VODKA", "vodka-continued.exe": "Vodka Continued", "tequila.exe": "Tequila"}
+RUNNING = [n for e in RUNTIMES for n in (e, e.replace(".exe", "-launcher.exe"))] + ["vodka-native.exe", "tequila-native.exe"]
+RUNTIME_HINT = "It's the folder that contains vodka.exe, vodka-continued.exe or tequila.exe."
+def launchers():  # what each launcher has saved; Vodka Continued shares VODKA's place
+    for d in ("app.skuza.vodka", "app.tequila.launcher"):
+        yield read_json(pathlib.Path(os.environ.get("APPDATA", "")) / d / "launcher-config.json").get("paths") or {}
+def launcher(): return next((p for p in launchers() if p), {})
+def settings(v):  # those of this folder's launcher: beside it when portable, else in the shared place
+    own = read_json(v / "launcher-config.json").get("paths") or {}
+    return own or next((p for p in launchers() if p.get("larpExe") and os.path.normcase(pathlib.Path(p["larpExe"]).parent) == os.path.normcase(v)), {})
 
 def steam():
     try:
@@ -55,7 +64,15 @@ def steam():
 
 def is_hogwarts(p): return any((p / "Phoenix/Content/Paks").glob("*.utoc"))
 def is_gta(p): return (p / GTA_EXE).is_file() and (p / "levels.rpf").is_file()
-def is_vodka(p): return (p / "vodka.exe").is_file()
+def is_native(p): return p.name.lower() == "native" and (any((p.parent / e).is_file() for e in RUNTIMES) or any(p.glob("*-native.exe")))
+def is_vodka(p):  # VODKA or a runtime made from it, but not the "native" folder inside one, where this mod can't work, and not the game's own folder
+    return any((p / e).is_file() for e in RUNTIMES) and not is_native(p) and (not (p / GTA_EXE).is_file() or manifest_path(p).is_file())
+def wrong(p):  # why a folder is refused, in plain words
+    p = p.parent if p.is_file() else p
+    if is_native(p): return "That's the folder of the native version, where this mod can't work. Choose the folder above it."
+    if (p / GTA_EXE).is_file(): return "That's a GTA VI game folder, and this mod never changes one. Choose the folder of VODKA, Vodka Continued or Tequila. If yours is mixed into the game folder, put it into a folder of its own first."
+    return "None of the three is in there."
+def runtime(v): return " / ".join(n for e, n in RUNTIMES.items() if (v / e).is_file()) or "VODKA"
 
 def hogwarts_places():
     for p in steam(): yield p / "steamapps/common/Hogwarts Legacy"
@@ -65,10 +82,14 @@ def hogwarts_places():
     for d in "CDEFGH":
         for t in ("SteamLibrary/steamapps/common/Hogwarts Legacy", "Program Files/Epic Games/HogwartsLegacy", "Epic Games/HogwartsLegacy", "Games/Hogwarts Legacy", "Hogwarts Legacy"): yield pathlib.Path(f"{d}:/") / t
 def gta_places():
-    if launcher().get("gameDir"): yield pathlib.Path(launcher()["gameDir"])
+    ps = [pathlib.Path(c["gameDir"]) for c in (*launchers(), *(settings(v) for v in found(vodka_places, is_vodka))) if c.get("gameDir")]
+    yield from sorted(ps, key=lambda p: bool(changed_archives(p)))  # one with the original files first
 def vodka_places():
     for p in (APP, APP.parent): yield p  # unpacked inside the VODKA folder
-    if launcher().get("larpExe"): yield pathlib.Path(launcher()["larpExe"]).parent
+    known = [pathlib.Path(c["larpExe"]).parent for c in launchers() if c.get("larpExe")]; yield from known
+    for base in dict.fromkeys([APP.parent, APP.parent.parent, *(k.parent for k in known)]):  # others beside them
+        try: yield from sorted(p for p in base.iterdir() if p.is_dir())
+        except OSError: pass
 
 def usable(p, good):
     try: return p.is_dir() and good(p)
@@ -80,7 +101,7 @@ def ask_folder(what, good, hint, first="Type or paste the folder, or press Enter
         if not answer: break
         p = pathlib.Path(answer); p = p.parent if p.is_file() else p
         if usable(p, good): return p.absolute()
-        print(f"That's not the right folder. {hint}\n")
+        print((f"{wrong(p)} " if good is is_vodka else "That's not the right folder. ") + hint + "\n")
     raise Stop(f"No folder was chosen for {what}, so nothing was changed. {hint}")
 
 def found(places, good):
@@ -107,32 +128,32 @@ def inside(v):  # what is in a VODKA folder already, in plain words
     elif any((v / "mods/stream/addon").glob("hl_*")) or (v / "scripts/broom_flight.luau").is_file(): out.append("brooms or a wand that this installer did not put there")
     if ver and not m.get("vise_installed"): out.append(f"VISE {ver}")
     mine = m.get("files", {}); other = lambda d, *t: [p for p in (v / d).iterdir() if (p.suffix.lower() in t) and p.relative_to(v).as_posix() not in mine] if (v / d).is_dir() else []
-    n = len([p for p in other("scripts", ".luau", ".lua") if not p.name.startswith(("broom_flight", "wand_flashlight"))]) + len(other("mods", ".asi", ".dll")) + len([p for p in other("plugins", ".asi") if not p.name.startswith("vise-")])
+    n = len([p for p in other("scripts", ".luau", ".lua") if not p.name.startswith(("broom_flight", "smoke_flight", "wand_flashlight"))]) + len(other("mods", ".asi", ".dll")) + len([p for p in other("plugins", ".asi") if not p.name.startswith("vise-")])
     if n: out.append("other mods")
-    return "This folder already has " + ", ".join(out) + "." if out else "This is a VODKA folder without mods."
+    return "This folder already has " + ", ".join(out) + "." if out else f"This is a {runtime(v)} folder without mods."
 
 def find_vodka(removing=False):  # the folder that gets changed: always shown in full, and never without a yes
-    hint = "It's the folder that contains vodka.exe."; good = (lambda p: is_vodka(p) and manifest_path(p).is_file()) if removing else is_vodka
+    hint = RUNTIME_HINT; good = (lambda p: is_vodka(p) and manifest_path(p).is_file()) if removing else is_vodka
     if ARGS.vodka:
         v = pathlib.Path(ARGS.vodka)
-        if not usable(v, is_vodka): raise Stop(f"VODKA is not in {ARGS.vodka}. {hint}")
+        if not usable(v, is_vodka): raise Stop(f"{ARGS.vodka} can't be used, so nothing was changed. {wrong(v)} {hint}")
         have = [v.absolute()]
     else: have = found(vodka_places, good)
     if ARGS.yes:
         if len(have) == 1: return have[0]
-        raise Stop("There is more than one VODKA folder. Say which with --vodka." if have else f"VODKA was not found. {hint}")
+        raise Stop("There is more than one folder this mod could go into. Say which with --vodka." if have else f"VODKA, Vodka Continued or Tequila was not found. {hint}")
     v = have[0] if len(have) == 1 else None
     if len(have) > 1:
-        say("I found more than one VODKA folder:")
-        for n, p in enumerate(have, 1): say(f"  {n}. {p}\n     {inside(p)}")
+        say("I found more than one folder:")
+        for n, p in enumerate(have, 1): say(f"  {n}. {p} ({runtime(p)})\n     {inside(p)}")
         while v is None:
             a = input("Type the number of the one to use, or o for another folder: ").strip().lower()
             if a == "o": break
             if a.isdigit() and 1 <= int(a) <= len(have): v = have[int(a) - 1]
-    elif not have: say(f"I could not find {'this mod in a VODKA folder' if removing else 'your VODKA folder'}. {hint}")
+    elif not have: say(f"I could not find {'a folder with this mod' if removing else 'VODKA, Vodka Continued or Tequila'}. {hint}")
     while True:
-        if v is None: v = ask_folder("VODKA", is_vodka, hint)
-        say(f"\n{'Remove the mod from' if removing else 'Install into'} this folder?\n  {v}\n  {inside(v)}")
+        if v is None: v = ask_folder("this mod", is_vodka, hint)
+        say(f"\n{'Remove the mod from' if removing else 'Install into'} this folder?\n  {v} ({runtime(v)})\n  {inside(v)}")
         a = ""
         while a not in ("y", "yes", "n", "no"): a = input("Type y for yes, or n to choose another folder: ").strip().lower()
         if a[0] == "y": say(f"Chosen: {v}"); return v
@@ -141,7 +162,7 @@ def find_vodka(removing=False):  # the folder that gets changed: always shown in
 def visual_cpp():  # the programs that read the games need it, and so does VODKA
     d = pathlib.Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32"
     if not all((d / f).is_file() for f in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")):
-        raise Stop("Windows is missing the Microsoft Visual C++ runtime, which this installer and VODKA both need. Get it from Microsoft, install it, then start this again:\nhttps://aka.ms/vs/17/release/vc_redist.x64.exe")
+        raise Stop("Windows is missing the Microsoft Visual C++ runtime, which this installer and the game both need. Get it from Microsoft, install it, then start this again:\nhttps://aka.ms/vs/17/release/vc_redist.x64.exe")
 
 def yes(question):
     if ARGS.yes: return True
@@ -155,10 +176,10 @@ def gta_stamp(p):
 
 def running():
     r = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace").stdout.lower()
-    return [n for n in ("vodka.exe", "vodka-launcher.exe", GTA_EXE) if f'"{n}"' in r]
+    return [n for n in (*RUNNING, GTA_EXE) if f'"{n}"' in r]
 def closed():
     r = running()
-    if r: raise Stop("Close the game and the VODKA launcher first (" + ", ".join(r) + " is still running), then start this again.")
+    if r: raise Stop("Close the game and its launcher first (" + ", ".join(r) + " is still running), then start this again.")
 
 def about_pc():  # what helps when somebody sends the log
     w = sys.getwindowsversion(); note(f"Windows {w.major}.{w.minor}.{w.build}, {os.cpu_count()} threads, installer folder {APP}")
@@ -200,8 +221,8 @@ def changed_archives(gta):  # edited by another mod; a missing or unreadable one
         if not same: out.append(r.rsplit("/", 1)[-1])
     return out
 
-def low_drives():  # VODKA warns when the drive of its shader cache or of the Windows page file has under 20 GB free
-    ps = [launcher().get("cacheDir") or os.environ.get("APPDATA", "")]
+def low_drives(v):  # VODKA warns when the drive of its shader cache or of the Windows page file has under 20 GB free
+    ps = [settings(v).get("cacheDir") or launcher().get("cacheDir") or os.environ.get("APPDATA", "")]
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management") as k: ps += [re.sub(r"^\\\?\?\\", "", p) for p in winreg.QueryValueEx(k, "ExistingPageFiles")[0]]
@@ -212,6 +233,10 @@ def low_drives():  # VODKA warns when the drive of its shader cache or of the Wi
         except (OSError, ValueError): continue
         if gb < 20: out[d] = gb
     return out
+
+def archive_note(v, gta):  # the runtimes check the game's archives, unless this plugin switches that off
+    g = settings(v).get("gameDir"); g = pathlib.Path(g) if g and usable(pathlib.Path(g), is_gta) else gta; odd = changed_archives(g)
+    if odd and not (v / "mods/vicerpf_mods.dll").is_file(): say(f"\nNote: another mod changed files in {g} ({', '.join(odd)}). The game can stop with \"Corrupted or truncated .rpf archive\" because of that, not because of this mod. Let the launcher use a GTA VI folder with the original files.")
 
 # ---- VISE ----
 def vise_version(v):
@@ -293,11 +318,24 @@ def put(v, sources, aside, versions, vise=()):  # sources: path in the VODKA fol
         if had: raise Stop(f"{why}\nStart Install.cmd again to finish.")
         take_out(v, quiet=True); raise Stop(f"{why}\nEverything was put back as it was.")
     for r in gone: take_back(v, r, m, store)
-    m["complete"] = True; write_manifest(v, m); return m
+    m["complete"] = True; reclaim(v, m, store); return m
+
+KNOWN = read_json(HERE / "known.json")  # every file of 1.0.1 and this version
+def mine(r, h): return h[:32] in KNOWN.get(r, ())
+def by_hand(v, old):  # files in our places: not on the list and not known; on the list but changed since
+    had = old.get("files", {}); there = lambda r: (v / r).is_file() and not mine(r, sha(v / r))
+    return [r for r in KNOWN if r not in had and there(r)], [r for r, e in had.items() if r in KNOWN and there(r) and sha(v / r) != e["sha"]]
+def reclaim(v, m, store):  # copied in by hand, but ours: not to be put back at an uninstall
+    for r, e in m["files"].items():
+        s = store / r
+        if e.get("replaced") and not e.get("vise") and s.is_file() and ((h := sha(s)) == e["sha"] or mine(r, h)):
+            e["replaced"] = False; free(s).unlink(); m["folders"] += [d for d in OWN_FOLDERS if r.startswith(d + "/") and d not in m["folders"]]
+    write_manifest(v, m)
+OWN_FOLDERS = ("scripts/wand_fx", "scripts/wand_sounds", "scripts/broom_sounds")
 
 def take_back(v, r, m, store):  # removes one of our files and puts the replaced one back; False if someone changed it since
     e = m["files"][r]; f = v / r
-    if f.is_file() and sha(f) != e["sha"] and not (e.get("replaced") and sha(f) == sha(store / r)): return False
+    if f.is_file() and sha(f) != e["sha"] and not (not e.get("vise") and mine(r, sha(f))) and not (e.get("replaced") and sha(f) == sha(store / r)): return False
     if e.get("replaced"):
         if not f.is_file() or sha(f) != sha(store / r): f.parent.mkdir(parents=True, exist_ok=True); free(f); shutil.copy2(store / r, f)
         else: shutil.copystat(store / r, f)
@@ -306,8 +344,8 @@ def take_back(v, r, m, store):  # removes one of our files and puts the replaced
     del m["files"][r]; return True
 
 def used_by_others(v, m):  # other VISE scripts or plugins that would stop working without VISE
-    mine = m["files"]; out = [p.name for p in (v / "scripts").glob("*.lua*") if p.relative_to(v).as_posix() not in mine] if (v / "scripts").is_dir() else []
-    return out + [p.name for p in (v / "plugins").glob("*.asi") if p.relative_to(v).as_posix() not in mine]
+    listed = m["files"]; out = [p.name for p in (v / "scripts").glob("*.lua*") if (r := p.relative_to(v).as_posix()) not in listed and not mine(r, sha(p))] if (v / "scripts").is_dir() else []
+    return out + [p.name for p in (v / "plugins").glob("*.asi") if p.relative_to(v).as_posix() not in listed]
 
 def take_out(v, quiet=False):
     m = read_json(manifest_path(v)); store = v / OURS / "replaced"
@@ -315,8 +353,10 @@ def take_out(v, quiet=False):
     for r in m["files"]:  # half-copied files of an interrupted install
         t = v / (r + ".new")
         if t.is_file(): free(t).unlink()
-    others = used_by_others(v, m) if m.get("vise_installed") else []; vise = {r for r in m["files"] if m["files"][r].get("vise")} if others else set()
+    listed = set(m["files"]); others = used_by_others(v, m) if m.get("vise_installed") else []; vise = {r for r in m["files"] if m["files"][r].get("vise")} if others else set()
     left = [r for r in list(m["files"]) if r not in vise and not take_back(v, r, m, store)]
+    for r in () if quiet else KNOWN:  # ours, but copied in by hand
+        if r not in listed and (v / r).is_file() and mine(r, sha(v / r)): free(v / r).unlink(); m["folders"] = [*dict.fromkeys(m.get("folders", []) + [d for d in OWN_FOLDERS if r.startswith(d + "/")])]
     for r in list(m.get("aside", [])):
         if (store / r).is_file():
             if not (v / r).exists(): shutil.copy2(store / r, v / r)
@@ -342,16 +382,22 @@ def install():
     old = read_json(manifest_path(v)); have = vise_version(v); own_vise = bool(old.get("vise_installed")); ours = {r for r, e in old.get("files", {}).items() if e.get("vise")}
     clash = other_type_list(v, old)
     if clash: raise Stop(f"Another mod already brings its own version of a game file this one needs: {clash}. The two can't be used together yet, so nothing was changed.")
-    if have is None and (v / "xinput1_4.dll").is_file() and "xinput1_4.dll" not in old.get("files", {}): raise Stop("There is an xinput1_4.dll in your VODKA folder that is not from VISE. This mod needs that place for VISE. Remove the mod it belongs to first.")
+    if have is None and (v / "xinput1_4.dll").is_file() and "xinput1_4.dll" not in old.get("files", {}): raise Stop("There is an xinput1_4.dll in that folder that is not from VISE. This mod needs that place for VISE. Remove the mod it belongs to first.")
     if have and not own_vise and have != VISE["version"]:
         say(f"\nYou have VISE {have}. This mod was made and tested with VISE {VISE['version']}. I can put {VISE['version']} in its place and keep a copy of your files. Uninstall brings them back. Your other VISE mods might need {have}.")
         if not yes(f"Use VISE {VISE['version']}?"): raise Stop("Nothing was changed.")
     if have and not own_vise and have == VISE["version"]:
         missing = [n for n in NEEDED if not (v / n).is_file()]
         if missing: say("Your VISE is missing some parts, they will be added: " + ", ".join(missing))
+    foreign, changed = by_hand(v, old); some = lambda l: "\n  " + "\n  ".join(l[:8]) + (f"\n  and {len(l) - 8} more" if len(l) > 8 else "")
+    if foreign:
+        say(f"\nThis folder has {len(foreign)} files in this mod's places that this installer did not put there and does not know, maybe an older or test version copied in by hand:{some(foreign)}\nIf you go on, I keep a copy of them, and Uninstall puts them back. To be rid of them for good, stop here and delete them first.")
+        if ARGS.yes or not yes("Go on and keep a copy of them?"): raise Stop("Nothing was changed.")
+    if changed: say(f"\nThese files of the mod were changed since it was installed. They will be replaced by the new version:{some(changed)}")
+    archive_note(v, gta)
     work = pathlib.Path(ARGS.work).absolute() if ARGS.work else APP / "work"
     if len(str(work)) > 150: raise Stop("This folder's path is too long for Windows. Move it somewhere shorter, for example C:\\VI-Brooms-and-Spells, and start again.")
-    if len(str(v)) > 200: raise Stop("The path of your VODKA folder is too long for Windows. Move it somewhere shorter and start again.")
+    if len(str(v)) > 200: raise Stop("The path of the folder to install into is too long for Windows. Move it somewhere shorter and start again.")
     need = 0.7 if (work / "out").is_dir() else (2.5 if work.anchor.lower() == v.anchor.lower() else 2)
     for p, gb in ((work.parent, need), (v, 0.5)):
         if shutil.disk_usage(p).free < gb * 1e9: raise Stop(f"Not enough free space on {p.anchor} You have {shutil.disk_usage(p).free / 1e9:.1f} GB free and I need about {gb} GB. Nothing was changed.")
@@ -372,15 +418,14 @@ def install():
         why = "\n\nThis step needs the internet once. Check your connection, and whether a proxy, VPN or antivirus blocks github.com." if net else "\n\nThe drive is full." if space else ""
         raise Stop(f"Building stopped, and nothing was installed.\n{e}{why}\n\nStart Install.cmd again to carry on from here.")
     sources = {p.relative_to(out).as_posix(): p for p in sorted(out.rglob("*")) if p.is_file()}; n = len(sources); sources.update(vise)
-    if running(): raise Stop("Everything is built, but the game or the VODKA launcher is open now, so nothing was copied yet.\nClose them and start Install.cmd again. It carries on from here and only takes a moment.")
+    if running(): raise Stop("Everything is built, but the game or its launcher is open now, so nothing was copied yet.\nClose them and start Install.cmd again. It carries on from here and only takes a moment.")
     say(f"\nCopying into {v}")
     aside = [p.relative_to(v).as_posix() for p in (v / "plugins").glob("vise-*.asi") if p.relative_to(v).as_posix() not in sources] if have and not own_vise and have != VISE["version"] else []
     m = put(v, sources, aside, dict(version=VERSION, vise_installed=own_vise or have is None), vise)
     if not ARGS.keep_work: shutil.rmtree(work, ignore_errors=True)
-    say(f"\nDone. {n} files of the mod" + (f" and VISE {VISE['version']}" if vise else "") + " are in place.\nStart GTA VI with VODKA. F1 gets you on a broom, Home takes out the wand.")
-    odd = changed_archives(gta)
-    if odd and not (v / "mods/vicerpf_mods.dll").is_file(): say(f"\nNote: another mod changed your GTA VI files ({', '.join(odd)}). If the game closes within seconds, that is why, not this mod.")
-    for d, gb in sorted(low_drives().items()): say(f"\nNote: {d} has {gb:.0f} GB free. VODKA will warn about that, because it wants at least 20 GB there.")
+    say(f"\nDone. {n} files of the mod" + (f" and VISE {VISE['version']}" if vise else "") + " are in place.\nStart GTA VI with " + runtime(v) + ". F1 gets you on a broom, Home takes out the wand.")
+    archive_note(v, gta)
+    for d, gb in sorted(low_drives(v).items()): say(f"\nNote: {d} has {gb:.0f} GB free. {runtime(v)} may warn about that, because it wants at least 20 GB there.")
 
 def uninstall():
     say(f"VI Brooms and Spells, uninstall, {datetime.datetime.now():%Y-%m-%d %H:%M}\n"); closed(); lock = only_one()

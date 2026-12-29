@@ -1,6 +1,6 @@
 """Builds every file of the mod from your own Hogwarts Legacy and GTA VI. Both game folders are only read.
   python -B build_all.py <Hogwarts Legacy folder> <GTA VI folder> <tools folder> <work folder>
-The finished files land in <work folder>/out, laid out like the VODKA folder. If it is stopped, run it again: finished steps are skipped.
+The finished files land in <work folder>/out, laid out like the folder to install into. If it is stopped, run it again: finished steps are skipped.
 The tools folder holds exporter/FortniteExport.exe, openrage-cli.exe, sixng.exe and vgmstream/vgmstream-cli.exe."""
 import os, pathlib, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -47,38 +47,41 @@ def build(hogwarts, gta, tools, work, say=print):
         take(made, "hl_*.zdr", add); take(made, "am_electronics.ztyp", out / "mods/stream")
     def pictures(): py(b, "build_pictures.py", vise, gta, b / "exports", made); take(made, "hl_*_hd.dgtex", out / "mods/textures")
     def riding(): py(b, "build_clips.py", b / "animations", gf / "skeleton.glb", vise, b / "clips"); take(b / "clips", "*.zcd", add)
+    def smoke(): py(b, "build_smoke_clips.py", b / "animations", gf / "skeleton.glb", vise, b / "smoke-clips"); take(b / "smoke-clips", "smokeflight@*.zcd", add)
     def sounds():
         py(b, "build_sounds.py", b / "sounds-raw", vgm, out / "scripts/broom_sounds")
-        py(w, "sounds/make_spell_sounds.py", w / "sounds-raw", vgm, out / "scripts/wand_sounds")
+        py(w, "sounds/make_spell_sounds.py", w / "sounds-raw", vgm, out / "scripts/wand_sounds"); py(w, "sounds/make_next_sounds.py", w / "sounds-raw", vgm, out / "scripts/wand_sounds")
     def icon():
         m = w / "model/wand-models"
         try:  # the wand works without its icon
             psk = next((m / "all/SK_ElderWand").rglob("*.psk"), None)
             if not psk: raise RuntimeError("no wand model for the icon")
-            py(w, "icon/build_icon.py", psk, m / "textures/T_ElderWand_D.png", vise / "stream-texture/stream_texture.py", gta, w / "icon/made"); take(w / "icon/made", "hl_wand_icon.dgtex", out / "mods/textures")
+            py(w, "icon/build_icon.py", psk, m / "textures/T_ElderWand_D.png", vise / "stream-texture/stream_texture.py", gta, w / "icon/made"); [take(w / "icon/made", f, out / "mods/textures") for f in ("hl_wand_icon.dgtex", "hl_wand_hand.dgtex")]
         except RuntimeError as e:
             (logs / "icon-problem.log").write_text(str(e), encoding="utf-8")
             with lock: say("  Note: the wand's icon could not be made, so the flashlight's icon stays. Everything else works.\n  " + str(e).strip()[-300:])
     def spells():
         c = w / "pictures/converter"
         for s in ("build_fx.py", "books10.py", "wisps10.py", "sheets12.py"): py(c, s)
-        png = w / "icon/made/wand_icon.png"; py(c, "icons20.py", w / "pictures/icons", w / "pictures/work/sheets", *([png] if png.is_file() else [])); py(c, "packsheets.py")
+        png = w / "icon/made/wand_icon.png"; py(c, "icons20.py", w / "pictures/icons", w / "pictures/work/sheets", *([png] if png.is_file() else []))
+        four, one = w / "next-four/pictures", w / "pictures/work/sheets/one1.npz"
+        py(c, "sheets_next.py", w / "next-four/textures", w / "avada-trial/textures", four); py(c, "sheet22.py", four, w / "pictures/icons", one, one); py(c, "packsheets.py")
         shutil.copytree(w / "pictures/scripts/wand_fx", out / "scripts/wand_fx", dirs_exist_ok=True); take(w / "pictures/scripts/lib", "wand_sheet_*.luau", out / "scripts/lib")
     def casting():
         c = w / "clips/converter"
-        for s in ("build_levioso.py", "build_victims.py", "build_struck.py", "build_point.py", "pack_clips.py"): py(c, s)
+        for s in ("build_levioso.py", "build_victims.py", "build_next.py", "build_struck.py", "build_point.py", "pack_clips.py"): py(c, s)
         take(w / "clips/mods/stream/addon", "*.zcd", add); take(w / "clips/scripts/lib", "wand_clips.luau", out / "scripts/lib")
     def wand():
         m = w / "model/wand-models"; shutil.rmtree(m / "built", ignore_errors=True)
         py(m, "build_model.py", "elder"); py(m, "safe_build.py"); py(m, "build_v4.py")
         shutil.copytree(m / "built/hl_wand_elder/v4-1024/mods", out / "mods", dirs_exist_ok=True)
     def scripts():
-        py(w / "runtime", "converter/pack.py"); take(w / "runtime/scripts", "*.luau", out / "scripts"); take(w / "runtime/scripts/lib", "*.luau", out / "scripts/lib"); take(b / "scripts", "*.luau", out / "scripts")
+        py(w / "runtime", "converter/pack.py"); take(w / "runtime/scripts", "*.luau", out / "scripts"); take(w / "runtime/scripts/lib", "*.luau", out / "scripts/lib"); take(b / "scripts", "*.luau", out / "scripts"); take(b / "scripts/lib", "*.luau", out / "scripts/lib")
 
     # name, what the player reads, function, steps it needs
     steps = [("exports", "Reading models, moves, pictures and sounds from Hogwarts Legacy", exports, ()), ("donors", "Reading a few files from GTA VI", donors, ()), ("scripts", "Scripts", scripts, ()),
              ("sounds", "Broom and spell sounds", sounds, ("exports",)), ("icon", "Wand icon", icon, ("exports",)), ("spells", "Spell pictures", spells, ("exports", "icon")), ("shapes", "Broom models", shapes, ("exports", "donors")),
-             ("pictures", "Broom pictures", pictures, ("shapes",)), ("riding", "Riding moves", riding, ("exports", "donors")), ("casting", "Casting moves", casting, ("exports", "donors")), ("wand", "Elder Wand", wand, ("exports", "donors"))]
+             ("pictures", "Broom pictures", pictures, ("shapes",)), ("riding", "Riding moves", riding, ("exports", "donors")), ("smoke", "Smoke flight moves", smoke, ("exports", "donors")), ("casting", "Casting moves", casting, ("exports", "donors")), ("wand", "Elder Wand", wand, ("exports", "donors"))]
     ready = {n: threading.Event() for n, *_ in steps}; count = [0]; errors = []
     def one(name, text, job, needs):
         try:

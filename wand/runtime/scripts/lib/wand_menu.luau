@@ -5,6 +5,8 @@ local UI = require("hogwarts_ui")({ -- the defaults; all of them can be changed 
     { id = "draw", label = "Take out the wand", key = "HOME", pad = "LB+B" },
     { id = "cast", label = "Cast (hold to keep it going)", key = "LMB", pad = "RT" },
     { id = "next", label = "Next spell", key = "END", pad = "LB+X" },
+    { id = "after", label = "Next spell while aiming (tap)", key = "RIGHT", pad = "DPAD_RIGHT" },
+    { id = "before", label = "Spell before while aiming (tap)", key = "LEFT", pad = "DPAD_LEFT" },
     { id = "menu", label = "This menu", key = "DELETE", pad = "LB+Y" },
     { id = "near", label = "Hold target nearer", key = "COMMA", pad = "DPAD_DOWN" },
     { id = "far", label = "Hold target farther", key = "PERIOD", pad = "DPAD_UP" },
@@ -30,11 +32,15 @@ function Menu.note(s, seconds) -- a fault, or the keys were put back
     s = string.upper(string.sub(s, 1, 1)) .. string.sub(s, 2)
     Menu.hud.notice = s; Menu.hud.till = now() + (seconds or 2.5)
 end
--- the wand and under it the spell in use, small, at the top right, as long as the wand is out. The wand is our own picture: GTA shows its weapon picture only for moments,
--- and no function is known that tells when. Ours lies where GTA's does, in the same shape, and is away while the weapon wheel is open
-local PLACE = { right = 33, down = 70, icon = 24, text = 17, wand = 36, wide = 132, high = 28 } -- on a screen 1080 high; 33 is the edge GTA's own bars and map keep
+-- the spell in use, small, at the top right, as long as the wand is out. The wand above it is GTA's own display of the weapon in hand (mods\textures\hl_wand_hand.dgtex is its picture).
+-- With wanted stars GTA moves its display down by 40 of 1080 lines, and the spell goes along
+local PLACE = { right = 33, down = 54, icon = 24, text = 17, stars = 40 } -- on a screen 1080 high; 33 is the edge GTA's own bars and map keep
+-- every symbol in its spell's own colour from Hogwarts, lighter where the pure one would be lost on a dark street
+local TINT: { [string]: { number } } = { levio = { 0.72, 0.56, 1.0 }, accio = { 1.0, 0.80, 0.36 }, incen = { 1.0, 0.56, 0.16 }, avada = { 0.38, 1.0, 0.50 }, depul = { 0.42, 0.72, 1.0 }, stupe = { 1.0, 0.45, 0.40 }, confr = { 1.0, 0.44, 0.10 }, expel = { 1.0, 0.94, 0.66 } }
+local PLAIN = { 0.97, 0.97, 0.95 }
 local spell: any = nil
 local alive, seen, quietAt = 0, 0, 0
+local starred, starAt, stars = 0, 0, false
 local quiet: any = nil; local drawn: any = nil; local told: any = nil; local lines = 0
 function Menu.spell(id, name) if not spell or spell[1] ~= id then spell = { id, name, spell and now() or -9 } end end
 -- where GTA hides its own display too. A signal counts only after it was seen off once, and never again once it is on while a spell flies: so none can hide the display for good
@@ -60,21 +66,25 @@ local function drawSpell(t, w, h)
     local on = Menu.hud.active and spell and host.get("spell") and not quiet and not UI.isOpen() and t - alive < 0.25; if not on then drawn = nil end
     seen = math.clamp(seen + (on and 0.12 or -0.2), 0, 1); if seen <= 0 or not spell then return end
     local ui, k, a = vise.ui, h / 1080, 0.92 * seen; local fresh = math.clamp(1 - (t - spell[3]) / 0.45, 0, 1); a = math.min(1, a + 0.08 * fresh)
-    local x, y, px = w - PLACE.right * k, (PLACE.down + host.get("spellAt")) * k, PLACE.text * k
+    local x, y, px = w - PLACE.right * k, (PLACE.down + PLACE.stars * starred + host.get("spellAt")) * k, PLACE.text * k
     local wide = ui.measure_text_px and ui.measure_text_px(spell[2], px, 1) or #spell[2] * px * 0.55
     for _, o in ipairs({ { 1.2, 1.3 }, { -1.2, 0.4 }, { 0, 2.6 } }) do ui.draw_text_px(x - wide + o[1] * k, y + o[2] * k, spell[2], px, 0.03, 0.02, 0.05, (o[2] > 2 and 0.35 or 0.7) * a, 1, 0) end
     ui.draw_text_px(x - wide, y, spell[2], px, 0.96, 0.96, 0.95, a, 1, 0)
     local s = PLACE.icon * (1 + 0.22 * fresh) * k; local ix, iy = x - wide - 6 * k - (PLACE.icon * k + s) / 2, y + px * 0.62 - s / 2
-    local pic = false
-    if host.icon and not (host.wheel and host.wheel()) then local wx, wy, ww, wh = w - (PLACE.right + PLACE.wide) * k, (PLACE.wand + host.get("spellAt")) * k, PLACE.wide * k, PLACE.high * k
-        pic = host.icon("wand_back", wx, wy, ww, wh, 0.05, 0.035, 0.06, 0.95 * a); if pic then host.icon("wand_light", wx, wy, ww, wh, 1, 0.94, 0.85, a) end end
-    if on then drawn = string.format("shown: %s at %d, %d on a screen of %d x %d, %s", spell[2], x - wide, y, w, h, pic and "with the wand" or "without the wand (weapon wheel open, or its picture is missing)") end
-    if host.icon and host.icon("back_" .. spell[1], ix, iy, s, s, 0.03, 0.02, 0.05, 0.9 * a) then host.icon("icon_" .. spell[1], ix, iy, s, s, 0.97, 0.97, 0.95, a) end -- without its picture: the name alone
+    if on then drawn = string.format("shown: %s at %d, %d on a screen of %d x %d%s", spell[2], x - wide, (PLACE.down + (stars and PLACE.stars or 0) + host.get("spellAt")) * k, w, h, stars and ", below the wanted stars" or "") end
+    if host.icon and host.icon("back_" .. spell[1], ix, iy, s, s, 0.03, 0.02, 0.05, 0.9 * a) then local c = TINT[spell[1]] or PLAIN; host.icon("icon_" .. spell[1], ix, iy, s, s, c[1], c[2], c[3], a) end -- without its picture: the name alone
+end
+local function drawRow(t, w, h) -- all spells as small pictures under the name for a moment after a change, the one in use bright
+    local list = host.icons; if not list or #list < 5 or not spell or not host.icon or seen <= 0 then return end
+    local a = seen * math.clamp((spell[3] + 1.6 - t) / 0.4, 0, 1); if a <= 0 then return end
+    local k = h / 1080; local step = 25 * k; local x, y = w - PLACE.right * k - #list * step, (PLACE.down + PLACE.stars * starred + host.get("spellAt") + 27) * k
+    for i, id in ipairs(list) do local on = id == spell[1]; local s = (on and 24 or 18) * k; local cx, cy = x + (i - 0.5) * step, y + 12 * k
+        if host.icon("back_" .. id, cx - s / 2, cy - s / 2, s, s, 0.03, 0.02, 0.05, 0.85 * a) then local c = TINT[id] or PLAIN; host.icon("icon_" .. id, cx - s / 2, cy - s / 2, s, s, c[1], c[2], c[3], (on and 1 or 0.72) * a) end end
 end
 function Menu.draw()
     if not ready then return end
     local t = now()
-    local vw, vh = vise.ui.viewport_size(); if vw > 0 then drawSpell(t, vw, vh) end
+    local vw, vh = vise.ui.viewport_size(); if vw > 0 then drawSpell(t, vw, vh); drawRow(t, vw, vh) end
     if Menu.hud.notice and t > Menu.hud.till then Menu.hud.notice = nil end
     if short and t > short[2] + 1.25 then short = nil end
     UI.draw({ notice = Menu.hud.notice, active = not Menu.hud.notice and not short and Menu.hud.active or nil }) -- one line at a time
@@ -87,8 +97,10 @@ function Menu.draw()
 end
 
 -- ---- keys ----
-function Menu.hit(id) return not off and UI.hit(id) end
-function Menu.down(id) return not off and (UI.down(id) or UI.hit(id)) end -- hit: a click shorter than one frame
+local ALOFT = { cast = true, next = true, after = true, before = true, near = true, far = true } -- what works while the wand is out on the broom (Menu.free)
+local function live(id) return not off or Menu.free == true and ALOFT[id] == true and not (id == "next" and UI.onPad()) end -- the controller's LB+X is the broom's camera distance; there the D-pad changes the spell
+function Menu.hit(id) return live(id) and UI.hit(id) end
+function Menu.down(id) return live(id) and (UI.down(id) or UI.hit(id)) end -- hit: a click shorter than one frame
 function Menu.riding() return ask("broom.riding") end
 function Menu.close() if UI.isOpen() then UI.close() end end
 function Menu.isOpen() return UI.isOpen() end
@@ -115,8 +127,12 @@ local SETTINGS = {
     steps("shake", "Camera shake", { { 0, "off" }, { 0.5, "half" }, { 1, "full" } }),
     flag("panic", "People react to spells"),
     flag("leave", "Incendio leaves fire"),
+    flag("knock", "Stupefy knocks people out"),
     flag("spell", "Current spell on screen"),
     steps("spellAt", "Its height", { { 0, "standard" }, { 12, "lower" }, { 28, "lower still" }, { 50, "lowest" }, { 90, "far down" } }),
+    flag("ride", "Wand on the broom"),
+    flag("ridefire", "Fire stream from the broom"),
+    flag("ridetow", "Towing from the broom"),
 }
 local ROW = {}
 for _, s in ipairs(SETTINGS) do ROW[s.id] = s end
@@ -172,7 +188,8 @@ local QUIET = { 0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1
     0x4D8FB4C1, 0xFDA83190 }
 
 function Menu.tick(call, casting) -- first thing every frame
-    local t = now(); alive = t; if Menu.hud.active and t >= quietAt then quietAt = t + 0.1; quiet = hidden(call, casting) end; if t >= (Menu.reportAt or 0) then Menu.reportAt = t + 0.5; report(t) end; local dt = math.clamp(t - at, 1 / 240, 0.1); at = t
+    local t = now(); alive = t; if Menu.hud.active and t >= quietAt then quietAt = t + 0.1; quiet = hidden(call, casting); local me = call("PLAYER::PLAYER_PED_ID", "->h"); stars = me ~= nil and (call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me) or 0) > 0 end; if t >= (Menu.reportAt or 0) then Menu.reportAt = t + 0.5; report(t) end; local dt = math.clamp(t - at, 1 / 240, 0.1); at = t
+    starAt = math.clamp(starAt + (stars and dt or -dt) * 5, 0, 1); starred = starAt * starAt * (3 - 2 * starAt)
     off = ask("broom.riding") or ask("broom.menu")
     UI.tick(t, dt, false) -- also while the broom has the controls: holding Backspace must reset these keys too
     if UI.isOpen() and (off or host.blocked()) then UI.close() end -- something happened to you while it was open

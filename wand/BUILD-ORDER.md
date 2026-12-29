@@ -31,7 +31,8 @@ Run on 26 and 27 December 2026 from a copy of this folder with the inputs below.
 | `levioso-trial/animations/victim-drop/` | `DW_Rct_Levitated_End_anm.psa`, `DW_Rct_Levitated_Land_anm.psa` |
 | `levioso-trial/animations/cast-unconfirmed/` | `Hu_Cmbt_Atk_Cast_Fwd_Hvy_03_anm.psa` |
 | `clips/source/` | victims: `DW_Rct_Accio_01_anm`, `DW_Rct_Accio_02_anm`, `DW_Rct_Stumble_Bwd_Fire_anm`, `DW_Cmbt_Rct_Mandrake_Start_02_anm`, `DW_Cmbt_Rct_Mandrake_Loop_02_anm`; wand arm: `Hu_BM_Wand_Equip_anm`, `Hu_BM_Wand_Ready_RArmReplace_anm`, `Hu_BM_Wand_Unequip_anm`, `Hu_Cmbt_Atk_Cast_Fwd_Hvy_08_anm`, `Hu_BM_RF_Cast_Casual_Fwd_04_anm`, `Hu_Cmbt_Atk_Cast_Fwd_Lht_03_anm`, `Hu_BM_RF_Cast_Casual_Fwd_03_anm`, `Hu_Cmbt_Atk_Cast_Fwd_Hvy_04_anm`, `Hu_BM_RF_Cast_Casual_Fwd_Accio_anm` (all .psa) |
-| `pictures/icons/` | `UI_T_levioso`, `UI_T_accio`, `UI_T_incendio`, `UI_T_avadakedavra` (all .png) |
+| `pictures/icons/` | `UI_T_levioso`, `UI_T_accio`, `UI_T_incendio`, `UI_T_avadakedavra`, `UI_T_depulso`, `UI_T_stupefy`, `UI_T_confringo`, `UI_T_Expelliarmus` (all .png) |
+| `next-four/textures/` | the pictures of the four newer spells, listed under `wand/next-four/textures` in `../hogwarts/assets.txt` |
 | `clips/work/skeleton.glb` | GTA's own player skeleton: `sixng outfit player_story000_00 -o skeleton.glb` with `--game` and `--work` |
 | `sounds-raw/` | the `.wem` files listed under `wand/sounds-raw` in `../hogwarts/assets.txt` |
 | `model/wand-models/all/SK_ElderWand/` | the exported `SK_ElderWand` .psk |
@@ -60,6 +61,8 @@ Together 344 pictures.
 |---|---|
 | `python -B sheets12.py` | `pictures/work/sheets/*.npz` |
 | `python -B icons20.py ../icons ../work/sheets ../../icon/made/wand_icon.png` | adds the four spell icons and the wand's own picture to the sheet `one1`. Make `wand_icon.png` first, see step 5 |
+| `python -B sheets_next.py ../../next-four/textures ../../avada-trial/textures ../../next-four/pictures` | eleven pictures of the four newer spells |
+| `python -B sheet22.py ../../next-four/pictures ../icons ../work/sheets/one1.npz ../work/sheets/one1.npz` | adds them and their icons to the sheet `one1` |
 | `python -B packsheets.py` | `pictures/scripts/lib/wand_sheet_*.luau` (13) |
 
 ### 3. Animations, in `clips/converter`
@@ -68,13 +71,14 @@ Together 344 pictures.
 |---|---|
 | `python -B build_levioso.py` | `clips/mods/stream/addon/hlspell@levioso.zcd` |
 | `python -B build_victims.py` | `clips/mods/stream/addon/hlspell@victims.zcd` |
+| `python -B build_next.py` (after `build_victims.py`) | `clips/mods/stream/addon/`: `hlspell@depulso`, `@stupefy`, `@confringo` and `@expelliarmus.zcd` |
 | `python -B build_struck.py` | `clips/mods/stream/addon/hlspell@struck.zcd` |
 | `python -B build_point.py` | `clips/work/pose.luau` |
 | `python -B pack_clips.py` | `clips/scripts/lib/wand_clips.luau` |
 
 ### 4. Sounds, in this folder
 
-`python -B sounds/make_spell_sounds.py sounds-raw <vgmstream-cli.exe> <out folder>` makes all 22 spell sounds, and the two impact thuds with `make_thuds.py`, which uses nothing from any game.
+`python -B sounds/make_spell_sounds.py sounds-raw <vgmstream-cli.exe> <out folder>` makes all 22 spell sounds, and the two impact thuds with `make_thuds.py`, which uses nothing from any game. `python -B sounds/make_next_sounds.py sounds-raw <vgmstream-cli.exe> <out folder>` makes the 29 sounds of the four newer spells.
 
 ### 5. Wand model, in `model/wand-models`
 
@@ -86,13 +90,13 @@ Run in this order. To start over, delete `built` first.
 | `python -B safe_build.py` | sets the picture density to the value that works in the game |
 | `python -B build_v4.py` | final files in `built/hl_wand_elder/v4-1024/mods`: `.zdr`, `.ztyp` and three `.dgtex` |
 
-The icon for the weapon display, in this folder: `python -B icon/build_icon.py <SK_ElderWand.psk> <T_ElderWand_D.png> <stream_texture.py> <GTA VI folder> icon/made`. It writes `wand_icon.png`, which step 2 uses, and `hl_wand_icon.dgtex`, which goes to `mods/textures`. Without it GTA's flashlight icon stays.
+The icon for the weapon display, in this folder: `python -B icon/build_icon.py <SK_ElderWand.psk> <T_ElderWand_D.png> <stream_texture.py> <GTA VI folder> icon/made`. It writes `wand_icon.png`, which step 2 uses, and `hl_wand_icon.dgtex` and `hl_wand_hand.dgtex`, which go to `mods/textures`. Without it GTA's flashlight icon stays.
 
 ### 6. Script, in `runtime`
 
 Edit `source/wand_flashlight.commented.luau`, then run `python -B converter/pack.py`. It writes `scripts/wand_flashlight.luau` without the comments, because VISE takes at most 262,144 bytes.
 
-Written by hand in `scripts/lib`: `wand_menu.luau` (menu, keys, on-screen text), `hogwarts_ui.luau` (shared with the brooms; keep both copies the same), `wand_sheets.luau`, `wand_panic.luau`, `wand_fire.luau`, `wand_water.luau` (the wake behind a low broom), `wand_harm.luau` (what a spell does to somebody's health, and the log lines about the police).
+Written by hand in `scripts/lib`: `wand_menu.luau` (menu, keys, on-screen text), `hogwarts_ui.luau` (shared with the brooms; keep both copies the same), `wand_sheets.luau`, `wand_panic.luau`, `wand_fire.luau`, `wand_water.luau` (the wake behind a low broom), `wand_four.luau` (the four newer spells), `wand_solid.luau` (what a spell hits on its way), `wand_ride.luau` (casting from the broom), `wand_harm.luau` (what a spell does to somebody's health, and the log lines about the police).
 
 ## Changes from the original scripts
 

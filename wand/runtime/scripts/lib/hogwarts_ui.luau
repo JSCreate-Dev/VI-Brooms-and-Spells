@@ -79,11 +79,14 @@ local function padHeld(b) -- one button, or a stick pushed that way
     if st then return vise.input.pad_axis(st[1]) * st[2] > 0.6 end
     return vise.input.pad_is_down(b)
 end
+-- UI.order: a button that was down before LB stays what it is on its own (he boosts or turns, then holds LB to aim). UI.single: LB is held for the wand, the sticks fly on
+local early: { [string]: boolean }, lbWas = {}, false
+local function alone(b) return early[b] == true or UI.single == true and STICK[b] ~= nil end
 local function padDown(b)
     if b == "" or family == "none" then return false end
-    if b:sub(1, 3) == "LB+" then return vise.input.pad_is_down("LB") and padHeld(b:sub(4)) end
+    if b:sub(1, 3) == "LB+" then return vise.input.pad_is_down("LB") and not alone(b:sub(4)) and padHeld(b:sub(4)) end
     -- a button on its own does not count while LB is held for a combination that uses it
-    if vise.input.pad_is_down("LB") then
+    if vise.input.pad_is_down("LB") and not alone(b) then
         for _, other in pairs(bind.pad) do if other == "LB+" .. b then return false end end
     end
     return padHeld(b)
@@ -135,7 +138,7 @@ function UI.pull(id) -- how far: a key or button is 1, a stick or trigger anythi
     local b = bind.pad[id]; local st = STICK[b]
     if family == "none" then return 0 end
     if st or b == "LT" or b == "RT" then
-        if vise.input.pad_is_down("LB") then -- held for a combination that uses this stick or trigger
+        if vise.input.pad_is_down("LB") and not alone(b) then -- held for a combination that uses this stick or trigger
             for _, other in pairs(bind.pad) do if other == "LB+" .. b then return 0 end end
         end
         if st then return math.clamp(vise.input.pad_axis(st[1]) * st[2] / 0.92, 0, 1) end
@@ -263,6 +266,10 @@ function UI.tick(t, dt, riding, meter, endless)
     family = vise.input.pad_connected() and vise.input.pad_type() or "none"
     if family == "generic" then family = "none" end -- VODKA turns the keyboard into a pretend pad that shows up as this
     local typing = menu.capture ~= nil
+    local lb = UI.order == true and family ~= "none" and vise.input.pad_is_down("LB")
+    if not lb then early = {} elseif not lbWas then for _, b in ipairs(PADS) do early[b] = padHeld(b) end
+    else for b, on in pairs(early) do if on and not padHeld(b) then early[b] = false end end end
+    lbWas = lb
     if family == "none" then onPad = false
     else
         for _, ax in ipairs({ "LX", "LY", "RX", "RY", "LT", "RT" }) do if math.abs(vise.input.pad_axis(ax)) > 0.25 then onPad = true end end

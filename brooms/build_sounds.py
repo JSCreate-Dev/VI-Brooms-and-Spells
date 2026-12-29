@@ -31,3 +31,4 @@ a, b = load(802519570), load(927926799); m = np.zeros(max(len(a), len(b))); m[:l
 for n, i in enumerate((602297919, 973859855, 1072373224), 1): save(f"turn{n}", tail(load(i)), peak=.8)   # broom_left / right whoosh
 for n, i in enumerate((181792848, 260888206, 895934903), 1): save(f"climb{n}", tail(load(i)), peak=.8)   # broom_up / down whoosh
 a = load(237795033); b = load(140277022); m = np.zeros(max(len(a), len(b))); m[:len(a)] += a * .8; m[:len(b)] += b * .5; save("bump", tail(m), peak=.9)
+save("summon", tail(load(606874062)), peak=.8)   # broom_summon, when he calls it
