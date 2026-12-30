@@ -23,6 +23,10 @@ install.log
 *.glb
 *.png
 !/docs/*.png
+# our own pictures: the book, the wheel and the ice
+!/wand/runtime/scripts/spell_book/folio/*.png
+!/wand/runtime/scripts/spell_book/wheel/*.png
+!/wand/runtime/scripts/wand_fx/ice_*.png
 *.obj
 *.npz
 *.dgtex
@@ -45,6 +49,7 @@ install.log
 *.dds
 wand_sheet_*.luau
 wand_clips.luau
+wand_clips_next.luau
 *.log
 logs/
 .env

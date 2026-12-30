@@ -166,7 +166,7 @@ class _Chan:
         self.payload = payload  # kind0 tuple, kind2 float, kind4 (bits, q, off, ints)
 
 
-def _build_channels(tracks, frames, bits, root_space="native"):
+def _build_channels(tracks, frames, bits, root_space="native", turns=None):
     # Stock .#cd files sort tracks ascending by bone hash inside each kind group.
     keyed = []
     for tr in tracks:
@@ -195,6 +195,17 @@ def _build_channels(tracks, frames, bits, root_space="native"):
             # rotation; do not apply either correction to child bones.
             series = [_canonicalize_quat(_qmul((0, 0, -1, 0), q)) for q in series]
         built_tracks.append((bone, kind_hash, fmt))
+        if turns and kind_name == "boneRotation":
+            # Changed in this private copy: signs run on from frame to frame. w then passes through zero in a full turn,
+            # so it can't be rebuilt as positive: such a track stores all four parts (kind 8). "root": SKEL_ROOT always does.
+            run = [series[0]]
+            for q in series[1:]:
+                run.append(q if sum(a * b for a, b in zip(q, run[-1])) >= 0 else tuple(-c for c in q))
+            if any(q[3] < 0 for q in run) or (turns == "root" and bone in (0, joaat("skel_root"))):
+                for slot in range(4):
+                    channels.append(_Chan(4, ti, slot, _quantize([q[slot] for q in run], 16)))
+                channels.append(_Chan(8, ti, 0, None))
+                continue
         if kind_name == "boneRotation" and all(_nearly_equal(s, series[0]) for s in series):
             channels.append(_Chan(0, ti, 0, series[0][:3]))
             continue
@@ -239,7 +250,7 @@ def _block_bytes(channels, frame_slice, track_count):
                     word = packed[src]
                     for b in range(nbits):
                         row.append((word >> b) & 1)
-            elif kind == 7:
+            elif kind in (7, 8):
                 # Derived quaternion component carries zero parameter bytes and zero frame bits.
                 pass
             else:
@@ -328,7 +339,7 @@ def _cstr(text: str) -> bytes:
     return text.encode("utf-8") + b"\x00"
 
 
-def compile_clips(dict_name, clips, bucket_count=11, bits=DEFAULT_BITS, max_block_frames=None):
+def compile_clips(dict_name, clips, bucket_count=11, bits=DEFAULT_BITS, max_block_frames=None, turns=None):
     """Return the RSC8 file bytes for one crClipDictionary."""
     if not dict_name:
         raise SystemExit("dictionary name is empty")
@@ -363,7 +374,7 @@ def compile_clips(dict_name, clips, bucket_count=11, bits=DEFAULT_BITS, max_bloc
                 frames = max(frames, len(tr.get("keyframes") or []))
         if frames < 1:
             raise SystemExit(f"{name}: frame count must be at least 1")
-        built_tracks, channels = _build_channels(raw_tracks, frames, int(clip.get("bits") or bits), root_space)
+        built_tracks, channels = _build_channels(raw_tracks, frames, int(clip.get("bits") or bits), root_space, turns)
         spans = _split_spans(frames, clip.get("max_block_frames", max_block_frames))
         blocks = []
         for start, count in spans:

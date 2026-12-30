@@ -4,12 +4,12 @@ import argparse, datetime, hashlib, http.client, json, os, pathlib, re, shutil, 
 
 HERE = pathlib.Path(__file__).resolve().parent; APP = HERE.parent.parent  # the unpacked download
 sys.path.insert(0, str(HERE))
-VERSION = "1.0.2"
-VISE = dict(version="1.0.1", sha="a9ae6ee1613e7694533bcde234d1968ea126f23f9d5bcb9406055f05698d5cff", folder="VISE-Runner-Bundle-1.0.1-windows-x64",
-            url="https://github.com/letilav0/VISE/releases/download/v1.0.1/VISE-Runner-Bundle-1.0.1-windows-x64.zip")
+VERSION = "1.1.0"
+VISE = dict(version="1.2.2", sha="06f92c6684e45f3eb51930889db33a2e8033fbecb0dd18bd5c2ab4086c249cdd", folder="VISE-Runner-Bundle-1.2.2-windows-x64",
+            url="https://github.com/letilav0/VISE/releases/download/v1.2.2/VISE-Runner-Bundle-1.2.2-windows-x64.zip")
 OPENRAGE = dict(version="0.2.0", sha="0633b85f68acd25ee7643c19adfbb73c0c30a5cf9fac6d1a364e8dc1305926fa",
                 url="https://github.com/ragetools/openrage/releases/download/v0.2.0/openrage-0.2.0-windows-x64.zip")
-VISE_FILES = re.compile(r"(vise_core\.dll|xinput1_4\.dll|ViceHook\.dll|vise-bundle\.json|profiles/[^/]+\.json|plugins/vise-(luau|textures|vfs)\.asi|scripts/lib/[^/]+|licenses/VISE\.txt|licenses/Luau\.txt|licenses/vicehook\.txt)")
+VISE_FILES = re.compile(r"(vise_core\.dll|xinput1_4\.dll|ViceHook\.dll|vise-bundle\.json|profiles/[^/]+\.json|plugins/vise-(luau|textures|vfs)\.asi|scripts/lib/[^/]+|licenses/VISE\.txt|licenses/Luau\.txt|licenses/vicehook\.txt|licenses/s21carloader\.txt|licenses/vicerpf-core\.txt)")
 NEEDED = ("vise_core.dll", "xinput1_4.dll", "plugins/vise-luau.asi", "plugins/vise-textures.asi", "plugins/vise-vfs.asi", "profiles/1.0.2.1.json", "profiles/natives.1.0.2.1.json")
 GTA_EXE = "game_scarlett_master.exe"; GTA_STAMP = (0x6AF783D4, 184995840)  # GTA VI 1.0.2.1: build time and size in memory
 GTA_ARCHIVES = {  # size and fingerprint of the first 4 KB of the unchanged 1.0.2.1 archives
@@ -320,7 +320,7 @@ def put(v, sources, aside, versions, vise=()):  # sources: path in the VODKA fol
     for r in gone: take_back(v, r, m, store)
     m["complete"] = True; reclaim(v, m, store); return m
 
-KNOWN = read_json(HERE / "known.json")  # every file of 1.0.1 and this version
+KNOWN = read_json(HERE / "known.json")  # every file of 1.0.1, 1.0.2 and this version
 def mine(r, h): return h[:32] in KNOWN.get(r, ())
 def by_hand(v, old):  # files in our places: not on the list and not known; on the list but changed since
     had = old.get("files", {}); there = lambda r: (v / r).is_file() and not mine(r, sha(v / r))
@@ -331,7 +331,7 @@ def reclaim(v, m, store):  # copied in by hand, but ours: not to be put back at 
         if e.get("replaced") and not e.get("vise") and s.is_file() and ((h := sha(s)) == e["sha"] or mine(r, h)):
             e["replaced"] = False; free(s).unlink(); m["folders"] += [d for d in OWN_FOLDERS if r.startswith(d + "/") and d not in m["folders"]]
     write_manifest(v, m)
-OWN_FOLDERS = ("scripts/wand_fx", "scripts/wand_sounds", "scripts/broom_sounds")
+OWN_FOLDERS = ("scripts/spell_book", "scripts/spell_book/folio", "scripts/spell_book/wheel", "scripts/wand_fx", "scripts/wand_sounds", "scripts/broom_sounds")
 
 def take_back(v, r, m, store):  # removes one of our files and puts the replaced one back; False if someone changed it since
     e = m["files"][r]; f = v / r

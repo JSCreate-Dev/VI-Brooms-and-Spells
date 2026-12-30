@@ -269,14 +269,33 @@
 "mods/stream/addon/hlspell@confringo.zcd": [
 "d5d3fa3848c81d3483c0e9edc6cd1ab2"
 ],
+"mods/stream/addon/hlspell@crucio.zcd": [
+"bf910f7556c85774adb728de55565011"
+],
 "mods/stream/addon/hlspell@depulso.zcd": [
-"5c8f6936547227e7dec92287a81c42e1"
+"5c8f6936547227e7dec92287a81c42e1",
+"02aa0c2e2758af6d630fff7d5fb1640d"
+],
+"mods/stream/addon/hlspell@descendo.zcd": [
+"8abef0caef9b1826e618c180f6c4e72c"
 ],
 "mods/stream/addon/hlspell@expelliarmus.zcd": [
 "7ff97f5613d7f294f99cc7ef25acea0c"
 ],
+"mods/stream/addon/hlspell@glacius.zcd": [
+"f2bdfab5a6f19044814f2be3500dddeb"
+],
+"mods/stream/addon/hlspell@imperio.zcd": [
+"6cef10419bb8a208590fce3597905c0c"
+],
 "mods/stream/addon/hlspell@levioso.zcd": [
 "f599e80f7bff5ef8ae18a7cec7ad6ec5"
+],
+"mods/stream/addon/hlspell@petrificus.zcd": [
+"b1ef21da186ea7cbe2a0c6e39f927d44"
+],
+"mods/stream/addon/hlspell@popup.zcd": [
+"4cb99fd30045cda1112be65bbacbf5e3"
 ],
 "mods/stream/addon/hlspell@struck.zcd": [
 "8ab8269088688ebd625376830c784894"
@@ -404,30 +423,64 @@
 ],
 "scripts/lib/hogwarts_ui.luau": [
 "31751c3ebf0891a9b51479e5ca4680f5",
-"9297dcb074b56b9e838df409502011bb"
+"9297dcb074b56b9e838df409502011bb",
+"606e8ff1ec41fd7d4f4f2c99a7b07773"
 ],
 "scripts/lib/smoke_draw.luau": [
 "56dbd5bf21085fdc1886ad9aef63767d"
 ],
+"scripts/lib/spell_catalog.luau": [
+"95488556ff45ff8db615110b88c8483f"
+],
+"scripts/lib/wand_cars.luau": [
+"be814283eaf78f7799d760fb3c965e98"
+],
 "scripts/lib/wand_clips.luau": [
 "c8543c76101d9ff4001d9e153a8c97c7"
+],
+"scripts/lib/wand_clips_next.luau": [
+"cb9cad53613fd591a2311c9d20edc555"
+],
+"scripts/lib/wand_combo.luau": [
+"952b5ab6e503ff7358bb516d698203cd",
+"7f1bc5e0a30166c6514dc52cf16449bb"
+],
+"scripts/lib/wand_curse.luau": [
+"96f1f8023a6cad55b062dabdb9168b71",
+"63b9ebc3789f132da6dd57e3d61e379d"
 ],
 "scripts/lib/wand_fire.luau": [
 "0f792fb3121159ec2e7d7d8febb66a9f"
 ],
 "scripts/lib/wand_four.luau": [
-"8fbba9ed24daabef1d1b38aeb2448106"
+"8fbba9ed24daabef1d1b38aeb2448106",
+"fe8d4530bb5b843b5236123f6211eaf9",
+"b9e0e50e1e0ce76034bfe73cf5de52c8"
 ],
 "scripts/lib/wand_harm.luau": [
 "a401a8692e0def4022f1997527687b9b"
 ],
+"scripts/lib/wand_lock.luau": [
+"91eeb16bf84e5782766949ecee97173d",
+"2af1116b64c32dfbc78587127a7308e5"
+],
 "scripts/lib/wand_menu.luau": [
 "75ec9c48f30fe77b43140b891da4ee0c",
-"0f8649d12c83ecd29aa3f4b122c3a934"
+"0f8649d12c83ecd29aa3f4b122c3a934",
+"74a4ff69ba99fbdfcceb0ab5f70f4872",
+"dc15af3c5952fb642fbbd3e3fbdfc7b3"
+],
+"scripts/lib/wand_more.luau": [
+"7d9d0e7ccde6f62dee806d29a6996808"
 ],
 "scripts/lib/wand_panic.luau": [
 "abde955ec69caa7855b301939fd30fb5",
-"57f2f144023b3344c21062c6af12b3d9"
+"57f2f144023b3344c21062c6af12b3d9",
+"5781e132aa24dcee051c1e4c1780e4a4"
+],
+"scripts/lib/wand_quick.luau": [
+"825419f0ca3e856fd0fbe66436796429",
+"8beb6db727f91557f12c44c92e681e9d"
 ],
 "scripts/lib/wand_ride.luau": [
 "b2a756f9e6222ce86dfd9e1e278f749b"
@@ -458,7 +511,8 @@
 ],
 "scripts/lib/wand_sheet_one1.luau": [
 "002a303c9dba5c4130a65157bc32b641",
-"5c1d7ff97e1c3daa8f3f58fa528100de"
+"5c1d7ff97e1c3daa8f3f58fa528100de",
+"166538a9d7116ffa35e3ebcab05056d6"
 ],
 "scripts/lib/wand_sheet_smoke1.luau": [
 "638119707b18c2fc96af7f15ac4c0f2c"
@@ -475,6 +529,9 @@
 "scripts/lib/wand_sheets.luau": [
 "92c07ef193d9be346b20c0499c698a6c"
 ],
+"scripts/lib/wand_slow.luau": [
+"97dcdac893a2409ef43760b17a348b8e"
+],
 "scripts/lib/wand_solid.luau": [
 "d8595e3a0a41ea106fd6d8ea71ab4c95"
 ],
@@ -484,9 +541,228 @@
 "scripts/smoke_flight.luau": [
 "570a4bedbaee383a8a228a8281d191da"
 ],
+"scripts/spell_book.luau": [
+"17888456b0196277925a818a1ca124d4",
+"5e82fa211740ab9257969bb332596408"
+],
+"scripts/spell_book/folio/own_1.png": [
+"fd7beb927ab076b2357078300e48d6e7"
+],
+"scripts/spell_book/folio/own_10.png": [
+"96ed233f0b16ddd98620514e8a1c570f"
+],
+"scripts/spell_book/folio/own_11.png": [
+"2742594b746e9820095a0d17b9ee7d2d"
+],
+"scripts/spell_book/folio/own_12.png": [
+"0cc6c762273e1f5e926631ada2f0bcbc"
+],
+"scripts/spell_book/folio/own_13.png": [
+"62595a4678218db04703f57d3f051894"
+],
+"scripts/spell_book/folio/own_14.png": [
+"dc999e8b4a056810574fddb88c4ce4d9"
+],
+"scripts/spell_book/folio/own_15.png": [
+"f2b46f512dbccbedf5f9ab693ead5fd5"
+],
+"scripts/spell_book/folio/own_16.png": [
+"438be4d84098700fd9b095b1784b6914"
+],
+"scripts/spell_book/folio/own_17.png": [
+"3681a6a2ec7f05d4159861557fef0cf3"
+],
+"scripts/spell_book/folio/own_18.png": [
+"d8bbd3f4cd9b8e0a240e0466d6edb806"
+],
+"scripts/spell_book/folio/own_19.png": [
+"52949da405cf6bf46bc51c0105c3b781"
+],
+"scripts/spell_book/folio/own_2.png": [
+"07bfa3c02c01a245361ab6e2520e1af5"
+],
+"scripts/spell_book/folio/own_20.png": [
+"4d98675571bc7e9823681f4416373da8"
+],
+"scripts/spell_book/folio/own_3.png": [
+"17fae9647a3007bdcbc0480b6a31bc6e"
+],
+"scripts/spell_book/folio/own_4.png": [
+"e954b7330bf587f34d4ddb3b98796ec9"
+],
+"scripts/spell_book/folio/own_5.png": [
+"ac4e05db80963163b2b158dbaa5d2950"
+],
+"scripts/spell_book/folio/own_6.png": [
+"8c043b23c171be5723561dcac8012029"
+],
+"scripts/spell_book/folio/own_7.png": [
+"fe58143408a2ad039e5c8268eb172da5"
+],
+"scripts/spell_book/folio/own_8.png": [
+"c4b8aa893594762ccd6319524172eada"
+],
+"scripts/spell_book/folio/own_9.png": [
+"adb9bc2b464e4e72e9efae1440c2b407"
+],
+"scripts/spell_book/folio/page_1.png": [
+"07afba6f1289e7b3b01912281227caf2"
+],
+"scripts/spell_book/folio/page_10.png": [
+"9bfda33708d9e31a9f0517f2034d23ad"
+],
+"scripts/spell_book/folio/page_11.png": [
+"85331ecee278f4d3b46c78c8e05f5d86"
+],
+"scripts/spell_book/folio/page_12.png": [
+"1cda969ad1cbd6d6e62b35f01604c3ea"
+],
+"scripts/spell_book/folio/page_13.png": [
+"a09821c72d8657a1943f608881a8249e"
+],
+"scripts/spell_book/folio/page_14.png": [
+"e927848813054165ff8be3d9055b0e73"
+],
+"scripts/spell_book/folio/page_15.png": [
+"feeac08074d6fbefd89e189eaed5fb69"
+],
+"scripts/spell_book/folio/page_16.png": [
+"1c1c40b75e3b38964a84f6b32b530337"
+],
+"scripts/spell_book/folio/page_17.png": [
+"a9097a9d47cf6ea8ed40fc38d44f5109"
+],
+"scripts/spell_book/folio/page_18.png": [
+"7275e11ec8413f7f77f9cca693647eb4"
+],
+"scripts/spell_book/folio/page_19.png": [
+"40f447b2fd4c59a9e7cfc2747c0dc33c"
+],
+"scripts/spell_book/folio/page_2.png": [
+"80672543b1b643098390597b05596513"
+],
+"scripts/spell_book/folio/page_20.png": [
+"b8ca6c1bd5649d0e987c9ecbb2141ccf"
+],
+"scripts/spell_book/folio/page_3.png": [
+"1f6ac1d7f536a4b2ad1b126e60c9a8ba"
+],
+"scripts/spell_book/folio/page_4.png": [
+"4eefbc2d33804632b48a1f8db170c38c"
+],
+"scripts/spell_book/folio/page_5.png": [
+"70cb47c5b9d997a3c1dcb4c1046f67fe"
+],
+"scripts/spell_book/folio/page_6.png": [
+"f0b46eee102125f426f9a0ba8811c017"
+],
+"scripts/spell_book/folio/page_7.png": [
+"137f299e97bee87a80c32b25352e0f2f"
+],
+"scripts/spell_book/folio/page_8.png": [
+"c06bfdf97b0e1fb9c1aa3724feadc39b"
+],
+"scripts/spell_book/folio/page_9.png": [
+"9fdf12a298873a159f92900fbd593a61"
+],
+"scripts/spell_book/wheel/combos_1.png": [
+"f69c327d4b8da380676ccc100fc13583"
+],
+"scripts/spell_book/wheel/combos_2.png": [
+"84ad320b01bb9de0e8c74787a6799cb3"
+],
+"scripts/spell_book/wheel/mid_1.png": [
+"d522abbb726b0248a64698929c534385"
+],
+"scripts/spell_book/wheel/mid_10.png": [
+"7f094eea9019064955125218e38b929f"
+],
+"scripts/spell_book/wheel/mid_11.png": [
+"dd82338971ad085ac6a5814e49c56c27"
+],
+"scripts/spell_book/wheel/mid_12.png": [
+"519910cd91a6799459bb3600401d2393"
+],
+"scripts/spell_book/wheel/mid_13.png": [
+"5d15c41284eaf628bdbc912988de9b6e"
+],
+"scripts/spell_book/wheel/mid_14.png": [
+"4b5ff0dd89e4a99044c8f4c2d09848ef"
+],
+"scripts/spell_book/wheel/mid_15.png": [
+"be4d513dba21d06b24784426e01ec75e"
+],
+"scripts/spell_book/wheel/mid_16.png": [
+"c37608e2e436eaf1c1276fbe66208668"
+],
+"scripts/spell_book/wheel/mid_17.png": [
+"0187788853f417a15e46083bee1e83e1"
+],
+"scripts/spell_book/wheel/mid_18.png": [
+"ca3f8483810b01895d661d6cb9f3d44a"
+],
+"scripts/spell_book/wheel/mid_19.png": [
+"130d63c2bea40386f306b82e5c54355f"
+],
+"scripts/spell_book/wheel/mid_2.png": [
+"7dde64aeae664118230645a4f2bdc9a4"
+],
+"scripts/spell_book/wheel/mid_20.png": [
+"c70c1b5a31c9009fe7dfb02e879d2d70"
+],
+"scripts/spell_book/wheel/mid_3.png": [
+"82b820df4f2fa11ffa2cdc35e2d5f5d9"
+],
+"scripts/spell_book/wheel/mid_4.png": [
+"9ea126e3d9968d37e1ba98ba5d283139"
+],
+"scripts/spell_book/wheel/mid_5.png": [
+"fccdacff69660a67a393a452750fe933"
+],
+"scripts/spell_book/wheel/mid_6.png": [
+"0883caf52a5dce117afbcae0a9cab69f"
+],
+"scripts/spell_book/wheel/mid_7.png": [
+"adb21a6307db1857755e9e3dbe4483a3"
+],
+"scripts/spell_book/wheel/mid_8.png": [
+"16e7a502ff35e42d94bf7aadb90ab9ae"
+],
+"scripts/spell_book/wheel/mid_9.png": [
+"2cd959bee539b35cd6d62e133325d991"
+],
+"scripts/spell_book/wheel/on_1.png": [
+"c70b605bec18aa11b84cd1ac03b63ab2"
+],
+"scripts/spell_book/wheel/on_2.png": [
+"052bab3644b1f9792cc88a40664cf44d"
+],
+"scripts/spell_book/wheel/on_3.png": [
+"c95a71eaceb028675c44799289962e05"
+],
+"scripts/spell_book/wheel/on_4.png": [
+"1df5487fa59bd4dfc6782da4b68d39c7"
+],
+"scripts/spell_book/wheel/on_5.png": [
+"2ed0174a9065bc580be8be9f412c39e0"
+],
+"scripts/spell_book/wheel/on_6.png": [
+"78cf9b3b99bda0c8858ddb6be8a7aee9"
+],
+"scripts/spell_book/wheel/on_7.png": [
+"446cfd869895abad7d56cbc8d2954733"
+],
+"scripts/spell_book/wheel/on_8.png": [
+"bb631b60d4cdf1d233b7b87f75ad2285"
+],
+"scripts/spell_book/wheel/ring.png": [
+"533a1e97ddad2309926a4ac1068491b5"
+],
 "scripts/wand_flashlight.luau": [
 "c2460505b54dcc2acf9ecad20cec67e4",
-"c00faa350726af168b3332629003baca"
+"c00faa350726af168b3332629003baca",
+"db7e9b252f87432357d18b4f0dba8d6f",
+"3c7d1101297288b9cd599a503ab0d60d"
 ],
 "scripts/wand_fx/arc_1_0.png": [
 "b439008b97d8c2fb0c3dd054527611c4"
@@ -925,6 +1201,87 @@
 ],
 "scripts/wand_fx/haze_9_1.png": [
 "e715df00c1d920010eaa2d4799178ad5"
+],
+"scripts/wand_fx/ice_1_0.png": [
+"3344c5b11d808ac64591978447321888"
+],
+"scripts/wand_fx/ice_1_105.png": [
+"88cbc6d3b5830e2fab41e3cb1ae45aca"
+],
+"scripts/wand_fx/ice_1_120.png": [
+"c67e8c23bac598d5dc6c57a631db824c"
+],
+"scripts/wand_fx/ice_1_135.png": [
+"5d9a6524b6921fd73b786675aefd04d4"
+],
+"scripts/wand_fx/ice_1_15.png": [
+"759d6b82f682467cd9f12e7cddaaf621"
+],
+"scripts/wand_fx/ice_1_150.png": [
+"6426c4983720ce175b8a80f309861dd1"
+],
+"scripts/wand_fx/ice_1_165.png": [
+"55d94dc8a6f1a43763d76c8137850cd0"
+],
+"scripts/wand_fx/ice_1_30.png": [
+"b485ceadbca8556e33ff80287d9e4716"
+],
+"scripts/wand_fx/ice_1_45.png": [
+"911239b64841e1d2eed8159fb4e3d9fe"
+],
+"scripts/wand_fx/ice_1_60.png": [
+"6c44987a89a1c72fee5b83c4538f2025"
+],
+"scripts/wand_fx/ice_1_75.png": [
+"474eaaadd37127dc20012090fec6ad5e"
+],
+"scripts/wand_fx/ice_1_90.png": [
+"b1f6c17c94c92ac438b6737f45939cab"
+],
+"scripts/wand_fx/ice_2_0.png": [
+"6bbe6a53caa7b0791d10c7cecdb376fb"
+],
+"scripts/wand_fx/ice_2_105.png": [
+"b9f8ef39767976ffe56bc9020210888d"
+],
+"scripts/wand_fx/ice_2_120.png": [
+"eb313e51e8ea4658e28600bd0277ae12"
+],
+"scripts/wand_fx/ice_2_135.png": [
+"305ce29fe970d1f6679f1f123d89c6b2"
+],
+"scripts/wand_fx/ice_2_15.png": [
+"5c1d136e15be086191100f6742df6fa6"
+],
+"scripts/wand_fx/ice_2_150.png": [
+"c015798a1293ac3bad75f1617e48f184"
+],
+"scripts/wand_fx/ice_2_165.png": [
+"9c549b21f8a54afa22a7ca25778a2013"
+],
+"scripts/wand_fx/ice_2_30.png": [
+"ac5aef15cd4eb66cf43e7237fb02454f"
+],
+"scripts/wand_fx/ice_2_45.png": [
+"71dbb68ca8e0d2f0db3794c6477fbe50"
+],
+"scripts/wand_fx/ice_2_60.png": [
+"0440e7b81eaaa17212b88e0319d759d6"
+],
+"scripts/wand_fx/ice_2_75.png": [
+"7e4aea7485463fecf1713d6361c63d03"
+],
+"scripts/wand_fx/ice_2_90.png": [
+"133639a1ad2ce8522b45b2915628b768"
+],
+"scripts/wand_fx/ice_body.png": [
+"f06c9f4b97a29c75f678db3e139ffa02"
+],
+"scripts/wand_fx/ice_foot.png": [
+"c0ebe27f1bf275490a02600690d60520"
+],
+"scripts/wand_fx/ice_head.png": [
+"7680dfc1668ff78c5093fefc56d7bd3b"
 ],
 "scripts/wand_fx/ink_1_0.png": [
 "70e1d7de73758b0f23185cd823769fe0"
@@ -1535,6 +1892,30 @@
 "scripts/wand_sounds/accio_voice_male.wav": [
 "5801e8d4c0d077b5f7eb948187fead54"
 ],
+"scripts/wand_sounds/arresto_cast.wav": [
+"4d08b3fa98aa8119f18253f273c6f6c3"
+],
+"scripts/wand_sounds/arresto_fizzle.wav": [
+"a8fc994d41b62c806ae14c8d9d1d76a0"
+],
+"scripts/wand_sounds/arresto_impact.wav": [
+"c6dbfd846b54a8c2559f12dba9ec31b8"
+],
+"scripts/wand_sounds/arresto_loop.wav": [
+"fc2f2cafb18d64eeadffdfb7a5201c8d"
+],
+"scripts/wand_sounds/arresto_surface.wav": [
+"1f2dc648f731f81333d6645c818be136"
+],
+"scripts/wand_sounds/arresto_voice_female.wav": [
+"36badfaee9cc619605027d034739efaf"
+],
+"scripts/wand_sounds/arresto_voice_male.wav": [
+"2e6ab7e7b8502bdd6f8fa086e8a6ece2"
+],
+"scripts/wand_sounds/arresto_whoosh.wav": [
+"3bb8f506e169ffce4acc6c10154696ba"
+],
 "scripts/wand_sounds/avada_cast.wav": [
 "fcf938dfe99cff1368759a6e8198d5ef"
 ],
@@ -1543,6 +1924,27 @@
 ],
 "scripts/wand_sounds/avada_voice_male.wav": [
 "43fecfeb4504591a3e6276c4897aab84"
+],
+"scripts/wand_sounds/bombarda_cast.wav": [
+"0b3112b9d03ca48b6027e0a61f3ba114"
+],
+"scripts/wand_sounds/bombarda_impact.wav": [
+"8ca5853c69ffaba883416018f0e4ec4f"
+],
+"scripts/wand_sounds/bombarda_surface.wav": [
+"6278d1dfe805f1af188eee0675e6bd83"
+],
+"scripts/wand_sounds/bombarda_travel.wav": [
+"802abbc922975f1b34b7e2ba102d2d20"
+],
+"scripts/wand_sounds/bombarda_voice_female.wav": [
+"9f1954c35ab5cfd7811e08145bfbd05f"
+],
+"scripts/wand_sounds/bombarda_voice_male.wav": [
+"e86e7c725249a52e29d78de2c5b9541c"
+],
+"scripts/wand_sounds/bombarda_whoosh.wav": [
+"25798037009108864f342e9bb1d9bc03"
 ],
 "scripts/wand_sounds/confringo_cast.wav": [
 "7833903775e0f7e97bd01ceb5f7e20f1"
@@ -1565,6 +1967,33 @@
 "scripts/wand_sounds/confringo_voice_male.wav": [
 "8678a65690c7bb9ec77e033d29a23221"
 ],
+"scripts/wand_sounds/crucio_cast.wav": [
+"78bf6ed140d7f049fabce6a896a0e43b"
+],
+"scripts/wand_sounds/crucio_end.wav": [
+"cc01891071f48282c87288f3d0f4ddc4"
+],
+"scripts/wand_sounds/crucio_fizzle.wav": [
+"9b77feaad78b75e334f01852739837dd"
+],
+"scripts/wand_sounds/crucio_impact.wav": [
+"6066b840526b62a25f1f39b286e78074"
+],
+"scripts/wand_sounds/crucio_loop.wav": [
+"f68940ccd53aae4b1ce3c63762409578"
+],
+"scripts/wand_sounds/crucio_surface.wav": [
+"08d3d3f862541341152f9a915f09b8a6"
+],
+"scripts/wand_sounds/crucio_travel.wav": [
+"802abbc922975f1b34b7e2ba102d2d20"
+],
+"scripts/wand_sounds/crucio_voice_female.wav": [
+"b3628b57a8f41a6986bf944550381682"
+],
+"scripts/wand_sounds/crucio_voice_male.wav": [
+"a9352f120416a060c2b2ce3dfe577b5e"
+],
 "scripts/wand_sounds/depulso_area.wav": [
 "d2c5bd08076e1e9206de880de847d41d"
 ],
@@ -1585,6 +2014,30 @@
 ],
 "scripts/wand_sounds/depulso_whoosh.wav": [
 "f60695704ed3152638b0b18df820802c"
+],
+"scripts/wand_sounds/descendo_cast.wav": [
+"1ba2952b5ecca1abf3698457f08c5ccb"
+],
+"scripts/wand_sounds/descendo_fizzle.wav": [
+"42f15970756bac91a6ed818694268487"
+],
+"scripts/wand_sounds/descendo_impact.wav": [
+"ff7f67fe5c739c0309dac9bd0d5467a1"
+],
+"scripts/wand_sounds/descendo_surface.wav": [
+"8a8fabf90c5eafcc2824286b33b7a4bf"
+],
+"scripts/wand_sounds/descendo_travel.wav": [
+"c4f34ab264506dc3e6003e172e04cd52"
+],
+"scripts/wand_sounds/descendo_voice_female.wav": [
+"832a1b2dfd27df6e52aab40562228a45"
+],
+"scripts/wand_sounds/descendo_voice_male.wav": [
+"f6393b567d8ab483e075faeb30e40b09"
+],
+"scripts/wand_sounds/descendo_whoosh.wav": [
+"79300aa41411e0f7ae0ca8208a4fcd0d"
 ],
 "scripts/wand_sounds/expelliarmus_cast.wav": [
 "0cebf199bc6769b1066751a6e8ad9af9"
@@ -1609,6 +2062,81 @@
 ],
 "scripts/wand_sounds/expelliarmus_whoosh.wav": [
 "5ffc036fa6abe90f16f44949cb544bd8"
+],
+"scripts/wand_sounds/flipendo_cast.wav": [
+"f765644d8979864fa99019dc5067a220"
+],
+"scripts/wand_sounds/flipendo_impact.wav": [
+"35f2070335f5968745e7ea3d366a9af8"
+],
+"scripts/wand_sounds/flipendo_surface.wav": [
+"ab87c003a23a851b3e9ea973b479ce5b"
+],
+"scripts/wand_sounds/flipendo_voice_female.wav": [
+"4bed8a30f26ba898d27386b77896dba8"
+],
+"scripts/wand_sounds/flipendo_voice_male.wav": [
+"8a7fe832f182b184d0db67a73891789e"
+],
+"scripts/wand_sounds/flipendo_whoosh.wav": [
+"d0ed2d1755e69c4cea34d1ed0179105e"
+],
+"scripts/wand_sounds/glacius_cast.wav": [
+"a73d64ed740f79b652d36876f1444cb9"
+],
+"scripts/wand_sounds/glacius_fizzle.wav": [
+"a8fc994d41b62c806ae14c8d9d1d76a0"
+],
+"scripts/wand_sounds/glacius_impact.wav": [
+"e247b6f1f70130614e7a4c9408b46613"
+],
+"scripts/wand_sounds/glacius_shatter.wav": [
+"9cd7f340f2586c05bd8de76b74c138e2"
+],
+"scripts/wand_sounds/glacius_surface.wav": [
+"d68dc70f762dcd287db511ed2feb9630"
+],
+"scripts/wand_sounds/glacius_travel.wav": [
+"802abbc922975f1b34b7e2ba102d2d20"
+],
+"scripts/wand_sounds/glacius_voice_female.wav": [
+"432df965cf93371cfc271ed32a185eaa"
+],
+"scripts/wand_sounds/glacius_voice_male.wav": [
+"3a272d2f6fdcf2bb1dc28e23f5571089"
+],
+"scripts/wand_sounds/glacius_whoosh.wav": [
+"5688b641841303d89a8155ce8e22c38b"
+],
+"scripts/wand_sounds/imperio_cast.wav": [
+"609c2a93b42121f213184644052d6d2d"
+],
+"scripts/wand_sounds/imperio_end.wav": [
+"cd2a6eadd76eb26b131e3bc5c12cb1dc"
+],
+"scripts/wand_sounds/imperio_fizzle.wav": [
+"9b77feaad78b75e334f01852739837dd"
+],
+"scripts/wand_sounds/imperio_impact.wav": [
+"6066b840526b62a25f1f39b286e78074"
+],
+"scripts/wand_sounds/imperio_loop.wav": [
+"8cc5a661cc4735ef8f09f070131ac7fa"
+],
+"scripts/wand_sounds/imperio_surface.wav": [
+"08d3d3f862541341152f9a915f09b8a6"
+],
+"scripts/wand_sounds/imperio_travel.wav": [
+"802abbc922975f1b34b7e2ba102d2d20"
+],
+"scripts/wand_sounds/imperio_voice_female.wav": [
+"041ee3a135846d791c218de74d8e303d"
+],
+"scripts/wand_sounds/imperio_voice_male.wav": [
+"e7465eedff1f323a1fb127fe5b992eb0"
+],
+"scripts/wand_sounds/imperio_whoosh.wav": [
+"3490ba021b2a9b525fb9fdceeef9bd1f"
 ],
 "scripts/wand_sounds/incendio_cast.wav": [
 "aac12c0b1b60d033d41c2e03a67b51e5"
@@ -1645,6 +2173,24 @@
 ],
 "scripts/wand_sounds/levioso_voice_male.wav": [
 "3f048318e9f945117770431ab99510fa"
+],
+"scripts/wand_sounds/petrificus_cast.wav": [
+"a73d64ed740f79b652d36876f1444cb9"
+],
+"scripts/wand_sounds/petrificus_impact.wav": [
+"8b8c84b98c1a49b6915d19ad48fcd519"
+],
+"scripts/wand_sounds/petrificus_surface.wav": [
+"e247b6f1f70130614e7a4c9408b46613"
+],
+"scripts/wand_sounds/petrificus_travel.wav": [
+"802abbc922975f1b34b7e2ba102d2d20"
+],
+"scripts/wand_sounds/petrificus_voice_female.wav": [
+"e59f931843a77da23467fbfc3bd2e739"
+],
+"scripts/wand_sounds/petrificus_voice_male.wav": [
+"9b941d640c8111f66e69d674b2d2d80c"
 ],
 "scripts/wand_sounds/stupefy_cast.wav": [
 "6929e90093de5e318acc263a0669fbd2"

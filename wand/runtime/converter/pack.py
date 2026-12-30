@@ -1,7 +1,7 @@
 """source/wand_flashlight.commented.luau (edit this one) -> scripts/wand_flashlight.luau without comments (VISE takes at most 262,144 bytes)"""
 import pathlib,re
 W=pathlib.Path(__file__).resolve().parents[1];P=W/'scripts/wand_flashlight.luau';s=(W/'source/wand_flashlight.commented.luau').read_text(encoding='utf-8')
-head='-- Elder Wand v0.23.0. The version with comments: source/wand_flashlight.commented.luau\n'
+head='-- Elder Wand v0.31.1. The version with comments: source/wand_flashlight.commented.luau\n'
 o=[];i=0;q=None
 while i<len(s):
     c=s[i]

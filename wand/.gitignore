@@ -24,6 +24,9 @@ model/wand-models/built/
 *.psk
 *.glb
 *.png
+!/runtime/scripts/spell_book/folio/*.png
+!/runtime/scripts/spell_book/wheel/*.png
+!/runtime/scripts/wand_fx/ice_*.png
 *.npz
 *.dgtex
 *.zdr

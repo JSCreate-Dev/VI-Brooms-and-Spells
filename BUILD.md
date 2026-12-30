@@ -27,8 +27,8 @@ It takes about 6 minutes on a fast PC. The finished files are in `<work folder>/
 | pictures | `brooms/build_pictures.py` | 7 broom pictures |
 | riding | `brooms/build_clips.py` | 58 riding moves |
 | smoke | `brooms/build_smoke_clips.py` | 4 smoke flight moves |
-| sounds | `brooms/build_sounds.py`, `wand/sounds/make_spell_sounds.py`, `make_next_sounds.py` | 20 broom and 51 spell sounds, plus 2 thuds of our own (`wand/sounds/make_thuds.py`) |
-| spells, casting, wand, scripts | see [wand/BUILD-ORDER.md](wand/BUILD-ORDER.md) | spell pictures, casting moves, the Elder Wand, the scripts |
+| sounds | `brooms/build_sounds.py`, `wand/sounds/make_spell_sounds.py`, `make_next_sounds.py` | 20 broom and 114 spell sounds, plus 2 thuds of our own (`wand/sounds/make_thuds.py`) |
+| spells, casting, wand, scripts | see [wand/BUILD-ORDER.md](wand/BUILD-ORDER.md) | spell pictures and symbols, casting moves and what the spells do to people, the Elder Wand, the scripts with our own pictures of the book, the wheel and the ice |
 
 **What the chips are:** each broom borrows a picture place that the game only keeps loaded while a prop using it is near. A chip is a speck too small to see that uses the same place, so the broom's picture stays sharp while you ride.
 

@@ -4,7 +4,7 @@
 -- Made here from its values: the bolt drawn on the overlay, the size of the push in GTA (worked out from the game's numbers, not measured), damage in GTA's points.
 -- GTA's own: fire, explosions, falls, witnesses, police. wand_flashlight.luau calls setup() once and asks the rest where a spell lands.
 -- Licence: GPL-3.0, see LICENSE in the repository.
-local Four: any = { is = { depulso = true, stupefy = true, confringo = true, expelliarmus = true }, name = { depulso = "Depulso", stupefy = "Stupefy", confringo = "Confringo", expelliarmus = "Expelliarmus" }, knock = true, n = 0 }
+local Four: any = { is = { depulso = true, stupefy = true, confringo = true, expelliarmus = true }, name = { depulso = "Depulso", stupefy = "Stupefy", confringo = "Confringo", expelliarmus = "Expelliarmus" }, knock = true, quick = true, flat = {}, n = 0, more = {} } -- more: the spells of lib/wand_more.luau, by name
 local H: any, Fly: any, call: any, log: any, now: any, HIT: any, TICK: any, CAR: any
 type V = { number }
 
@@ -47,12 +47,15 @@ local function away(me: any, p: V): (number, number) -- level, from you to there
 end
 
 function Four.swing(id: string): string? -- Stupefy: Hogwarts' two quick casts in turn
+    if Four.more[id] then return Four.more[id].swing(id) end
     if id ~= "stupefy" then return nil end
     Four.n += 1; return Four.n % 2 == 1 and "cast_2" or "cast_3"
 end
+local FIRE: { [string]: number } = { depulso = 0.24, stupefy = 0.20 } -- s from the click until the spell leaves; Hogwarts' swings with our lead-in take 0.32 to 0.42
+function Four.fire(id: string): number? if Four.more[id] then return Four.more[id].fire(id) end; return Four.quick and FIRE[id] or nil end
 function Four.rest(id: string): number? return id == "stupefy" and 0.12 or nil end -- s after the spell left until the next may start
 function Four.sounds(queue: any, id: string, ped: any, fire: number)
-    local a = ALSO[id]; if not a then return end
+    local a = ALSO[id] or Four.more[id] and Four.more[id].also[id]; if not a then return end
     if a[1] ~= "" then table.insert(queue, { at = now(), ped = ped, file = id .. "_" .. a[1] }) end
     if a[2] then table.insert(queue, { at = now() + fire + 0.02, ped = ped, file = id .. "_" .. a[2] }) end
 end
@@ -60,11 +63,11 @@ end
 -- ---- people ----
 local function take(p: any, name: string): any -- out of another spell first. Answers that one, if its clip still runs and the next is to blend out of it
     local old = H.fx[p]; if not old then return nil end
-    local up = H.heightOf(old); old.hand = up <= 0.4 and old.clip ~= nil and old.kind ~= "avada" or nil; H.release(old, name, up > 0.4); return old.hand and old or nil
+    local up = H.heightOf(old); old.hand = up <= 0.4 and old.clip ~= nil and old.kind ~= "avada" or nil; if Four.more[old.kind] then Four.more[old.kind].freed(old) end; H.release(old, name, up > 0.4); return old.hand and old or nil
 end
 local function start(p: any, me: any, id: string, clip: string): any
     if H.fx[p] and H.fx[p].kind == "avada" then log(Four.name[id] .. " missed: still under a spell"); return nil end
-    if H.fx[p] and (H.dict[CLIPS[clip][1]] or {}).state ~= "ready" then log(Four.name[id] .. ": no clips, the other spell goes on"); return nil end
+    if H.fx[p] and (H.dict[(H.clip[clip] or CLIPS[clip])[1]] or {}).state ~= "ready" then log(Four.name[id] .. ": no clips, the other spell goes on"); return nil end
     local old = take(p, Four.name[id]); local e = H.begin(p, me, Four.name[id], id, clip)
     if old and not e then call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", p, vise.joaat(CLIPS[old.clip] and CLIPS[old.clip][1] or H.clip[old.clip][1]), vise.joaat(old.clip), 0.35); call("TASK::CLEAR_PED_TASKS", "h,b,b->", p, true, false) end
     if e then e.soft = old and 0.22 or nil end; return e
@@ -97,14 +100,15 @@ local function depulso(p: any, me: any)
     if Four.air(p, me) then return end
     local e = start(p, me, "depulso", "depulso_start"); if not e then return end
     e.ax, e.ay = -e.dx, -e.dy; e.vh, e.vz = PUSH * math.cos(RISE), PUSH * math.sin(RISE); e.px, e.py = e.x, e.y
-    H.play("depulso_impact", at(e)); behind(e, me, p); H.stage(e, "start", "depulso_start", e.soft and 0.12 or 0.08, false)
+    H.play("depulso_impact", at(e)); behind(e, me, p); e.ease = Four.quick or nil; H.stage(e, "start", "depulso_start", (e.soft or e.ease) and 0.12 or 0.08, false)
     if wall(e, e.ax, e.ay, e.z + 0.2, 0.9) then throw(e, me, { e.ax * 3, e.ay * 3, 1.5 }, "a wall right behind them") end
 end
 local function flying(e: any, age: number, done: boolean)
-    local t = now() - e.born; H.turn(e, 0.15)
+    local t = now() - e.born; H.turn(e, e.ease and 0.25 or 0.15)
     if e.stage == "start" and done then H.stage(e, "tumble", "depulso_tumble_" .. math.random(1, 2), 0.2, true) end
     local x, y, z = e.x + e.ax * e.vh * t, e.y + e.ay * e.vh * t, e.z + e.vz * t - 4.905 * t * t; local vz = e.vz - 9.81 * t
     local v = { e.ax * e.vh, e.ay * e.vh, vz }; local step = math.sqrt((x - e.px) ^ 2 + (y - e.py) ^ 2) + 0.6
+    if e.ease and vz < 0 and e.stood and (H.ground(x, y, z + 0.6) or -1e9) > z - e.stood - 0.9 then throw(e, nil, v, "over to the game's fall, still in the air"); return end -- upside down on the ground is too late: the game then pushes the body out of it
     if wall(e, e.ax, e.ay, (e.pz or e.z) + 0.1, step) then throw(e, nil, v, "against something"); return end
     e.px, e.py, e.pz = x, y, z
     local g = t > 0.2 and H.ground(x, y, z + 0.6) or nil
@@ -125,12 +129,12 @@ end
 local function stupefy(p: any, me: any)
     local old = H.fx[p]; if old and old.kind == "stupefy" and now() - old.t < 0.7 then H.play("stupefy_impact", at(old)); log("Stupefy again at once: the running reaction goes on"); return end
     local e = start(p, me, "stupefy", "stupefy_hitch"); if not e then return end
-    H.play("stupefy_impact", at(e)); H.stage(e, "hitch", "stupefy_hitch", e.soft or 0.08, false)
+    H.play("stupefy_impact", at(e)); e.ease = Four.quick or nil; H.stage(e, "hitch", "stupefy_hitch", e.soft or e.ease and 0.12 or 0.08, false)
 end
 local function flinch(e: any, age: number, done: boolean)
     H.place(e, e.x, e.y, e.z)
     if Four.knock and age > 0.42 then local p = e.ped; local v = { -e.dx * 2.6, -e.dy * 2.6, 0.8 }; e.push = nil; H.release(e, "knocked out", true)
-        if H.limp(p, COLD[1], COLD[2]) then Out[p] = now() + COLD[2] / 1000; Four.laid[p] = { till = now() + COLD[1] / 1000 - 1, at = now() + 0.4, n = 0 }; call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", p, v[1], v[2], v[3]); table.insert(Four.falls, { p = p, at = now(), h = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", p) }) end
+        if H.limp(p, COLD[1], COLD[2]) then Out[p] = now() + COLD[2] / 1000; Four.laid[p] = { till = now() + COLD[1] / 1000 - 1, at = now() + 0.4, n = 0 }; call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", p, v[1], v[2], v[3]); if e.ease then Fly.kicks[p] = { v = v, till = now() + 0.4, at = now() } end; table.insert(Four.falls, { p = p, at = now(), h = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", p) }) end
         return
     end
     if done then H.release(e, "finished") end
@@ -219,11 +223,13 @@ function Four.lies(p: any, why: string, id: string): boolean
     return Four.is[id] == true and why == "already down or swimming" and call("PED::IS_PED_SWIMMING", "h->b", p) ~= true and not H.fx[p]
 end
 function Four.lying(p: any, me: any, id: string): boolean -- true: done here
-    if H.fx[p] or call("PED::IS_PED_RAGDOLL", "h->b", p) ~= true or call("ENTITY::IS_ENTITY_DEAD", "h->b", p) == true then return false end
+    local b = H.fx[p]; if b and b.kind == "petrificus" and b.fell and now() - b.fell > 0.4 then b.push = { 0, 0, 0 }; H.release(b, Four.name[id], true); Four.flat[p] = now() + 0.5 end -- stiff on their back: no other spell stands them up again first
+    if H.fx[p] or call("PED::IS_PED_RAGDOLL", "h->b", p) ~= true and now() > (Four.flat[p] or 0) or call("ENTITY::IS_ENTITY_DEAD", "h->b", p) == true then return false end
     if id == "stupefy" and nudge(p, me) then return true end
     local c = where(p); if not c then return true end; local dx, dy = away(me, c)
     local k, up, least, most = 1.5, 0.8, 900, 2200
     if id == "depulso" then k, up = PUSH * math.cos(RISE), PUSH * math.sin(RISE) elseif id == "confringo" then k, up = BLOW, 2.2 elseif id == "stupefy" then k, up, least, most = 2.5, 1.5, Four.knock and COLD[1] or 900, Four.knock and COLD[2] or 2200 end
+    if Four.more[id] then Four.more[id].lying(id, p, me, c, dx, dy); log(Four.name[id] .. " on somebody lying there: the game's own fall goes on"); return true end
     H.play(id .. "_impact", c)
     if H.limp(p, least, most) then call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", p, dx * k, dy * k, up); if id == "stupefy" and Four.knock then Out[p] = now() + most / 1000 end end
     if id == "confringo" then Fly.harm("hit", p, 20, "Confringo on a person", { fire = true }); H.burn(p, 0.9, c, "Confringo"); burst({ c[1], c[2], c[3] + 0.2 }, 1); beside(c, me, p) end
@@ -265,6 +271,7 @@ local function vehicle(id: string, v: any, me: any)
 end
 -- something else was in the way or was meant: b = { p, d, n, h }; why: left alone, fast: held fast by the game. Answers whether it took the spell
 function Four.meets(id: string, me: any, p: V, b: any, h: any, why: any, fast: any): boolean
+    if Four.more[id] then return Four.more[id].meets(id, me, p, b, h, why, fast) end
     local took = h ~= nil and not why
     if id == "confringo" then local free = h == nil or took -- nothing explodes on what belongs to a mission
         H.play("confringo_surface", p); burst(p, 1.2); if free then H.crack(me, p, b.d) end
@@ -277,7 +284,7 @@ function Four.meets(id: string, me: any, p: V, b: any, h: any, why: any, fast: a
     if took and not fast and call("ENTITY::DOES_ENTITY_EXIST", "h->b", h) == true then H.shove(h, Four.name[id], b.d, THING[id]) end
     return took
 end
-function Four.spent(id: string, p: V) if id == "confringo" or id == "expelliarmus" then H.play(id .. "_fizzle", p) end end
+function Four.spent(id: string, p: V) if id == "confringo" or id == "expelliarmus" or Four.more[id] and Four.more[id].fizzles[id] then H.play(id .. "_fizzle", p) end end
 
 -- ---- pictures ----
 local function pic(name: string, p: V, wide: number, c: V, a: number, tall: number?) if Fly.sheets.at[name] then Fly.pic(name, p, wide, c, a, tall) end end
@@ -412,14 +419,14 @@ function Four.stay()
         end end end
 end
 function Four.tick()
-    Four.stay()
+    if Four.cars then Four.cars.tick() end; if Four.late then Four.late.tick(Fly.me) end; if Four.curse then Four.curse.tick(Fly.me) end; if Four.combo then Four.combo.tick() end; if Four.lock then Four.lock.tick(Fly.me) end; Four.stay()
     if #Drop.list > 0 then Drop.tick() end
     local f = Four.falls[1]; if f and now() - f.at > 2.5 then table.remove(Four.falls, 1) -- for the log: do they lie there, and did the fall hurt
         if call("ENTITY::DOES_ENTITY_EXIST", "h->b", f.p) == true then log(string.format("Stupefy, 2.5 s later: %s, health %s to %s", call("ENTITY::IS_ENTITY_DEAD", "h->b", f.p) == true and "DEAD" or call("PED::IS_PED_RAGDOLL", "h->b", f.p) == true and "out cold" or "already up", tostring(f.h), tostring(call("ENTITY::GET_ENTITY_HEALTH", "h->i32", f.p)))) end
         for p, till in pairs(Out) do if now() > till then Out[p] = nil end end
     end
 end
-function Four.clear() table.clear(Drop.list); table.clear(Four.falls); table.clear(Four.laid); table.clear(Out) end
+function Four.clear() if Four.cars then Four.cars.clear() end; if Four.late then Four.late.clear() end; if Four.curse then Four.curse.clear() end; if Four.combo then Four.combo.clear() end; if Four.lock then Four.lock.clear() end; table.clear(Drop.list); table.clear(Four.falls); table.clear(Four.laid); table.clear(Four.flat); table.clear(Out) end
 function Four.setup(h: any)
     H = h; Fly, call, log, now, HIT, TICK, CAR = h.fly, h.call, h.log, h.now, h.hit, h.tick, h.car
     for _, n in ipairs({ "weaponspec_unarmed_default", "weapon_unarmed" }) do NONE[vise.joaat(n)] = true end
@@ -431,5 +438,15 @@ function Four.setup(h: any)
         Fly.look[id] = LOOK[id]; Fly.draw[id] = bolt(id); Fly.land[id] = land(id); CAR[id] = function(v: any, me: any) vehicle(id, v, me) end
         table.insert(h.spells, { name = Four.name[id], id = id, range = id == "stupefy" and 40 or 35, breaks = true, mild = id ~= "confringo" })
     end
+    local ok, m = pcall(require, "wand_cars"); local fine, e = ok, m; if ok then m.burst = burst; fine, e = pcall(m.setup, h) end -- what else the spells do to vehicles
+    if fine then Four.cars = m else log("no more than the push for vehicles: " .. tostring(e)) end
+    ok, m = pcall(require, "wand_more"); fine, e = ok, m; local had = #h.spells -- Glacius, Bombarda, Descendo, Flipendo
+    if ok then fine, e = pcall(m.setup, h, Four, { start = start, flying = flying, bolt = bolt, landed = land, land = LAND, tail = TAIL, flash = flash, pic = pic }) end
+    if fine then Four.late = m else for i = #h.spells, had + 1, -1 do h.spells[i] = nil end; table.clear(Four.more); log("only the first eight spells: " .. tostring(e)) end
+    if Four.late then ok, m = pcall(require, "wand_curse"); fine, e = ok, m; had = #h.spells -- Petrificus Totalus, Arresto Momentum, Crucio, Imperio
+        if ok then fine, e = pcall(m.setup, h, Four, { start = start, bolt = bolt, landed = land, land = LAND, tail = TAIL, flash = flash, pic = pic }) end
+        if fine then Four.curse = m else for i = #h.spells, had + 1, -1 do local id = h.spells[i].id; h.spells[i] = nil; Four.more[id] = nil; Four.is[id] = nil end; log("only the first twelve spells: " .. tostring(e)) end end
+    ok, m = pcall(require, "wand_combo"); fine, e = ok, m; if ok then fine, e = pcall(m.setup, h, Four) end; if fine then Four.combo = m else log("no combos: " .. tostring(e)) end
+    ok, m = pcall(require, "wand_lock"); fine, e = ok, m; if ok then fine, e = pcall(m.setup, h, Four) end; if fine then Four.lock = m else Fly.lock = nil; log("no lock-on: " .. tostring(e)) end
 end
 return Four

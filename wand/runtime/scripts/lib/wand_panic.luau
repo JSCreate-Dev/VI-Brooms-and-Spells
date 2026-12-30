@@ -15,6 +15,14 @@ local WHAT = {
     stupefy = { cast = { "stare", 18, 8, 3 }, hit = { "danger", 22, 8, 0 }, hold = { "danger", 22, 8, 0 }, car = { "stare", 20, 10, 3 } },
     confringo = { cast = { "danger", 32, 20, 0 }, hit = { "fire", 50, 35, 4 }, hold = { "fire", 40, 20, 3 }, car = { "blast", 60, 60, -1 } },
     expelliarmus = { cast = { "stare", 20, 10, 3 }, hit = { "danger", 25, 10, 0 }, hold = { "danger", 22, 8, 0 }, car = { "stare", 20, 10, 3 } },
+    glacius = { cast = { "stare", 20, 8, 3 }, hit = { "danger", 25, 10, 0 }, hold = { "danger", 22, 8, 0 }, car = { "stare", 20, 10, 3 } },
+    bombarda = { cast = { "danger", 35, 25, 0 }, hit = { "danger", 60, 60, 0 }, hold = { "danger", 40, 20, 0 }, car = { "blast", 70, 70, -1 } },
+    descendo = { cast = { "stare", 18, 8, 3 }, hit = { "danger", 25, 12, 0 }, hold = { "danger", 22, 8, 0 }, car = { "danger", 32, 18, 0 } },
+    flipendo = { cast = { "stare", 20, 8, 3 }, hit = { "danger", 25, 10, 0 }, hold = { "danger", 22, 8, 0 }, car = { "danger", 35, 20, 0 } },
+    petrificus = { cast = { "stare", 20, 8, 3 }, hit = { "danger", 25, 10, 0 }, hold = { "danger", 22, 8, 0 }, car = { "stare", 25, 12, 3 } },
+    arresto = { cast = { "stare", 20, 8, 3 }, hit = { "stare", 25, 10, 3 }, hold = { "stare", 22, 8, 3 }, car = { "stare", 25, 12, 3 } },
+    crucio = { cast = { "danger", 30, 20, 0 }, hit = { "danger", 45, 30, 0 }, hold = { "danger", 35, 20, 0 }, car = { "danger", 35, 20, 0 } },
+    imperio = { cast = { "stare", 20, 8, 3 }, hit = { "danger", 22, 8, 0 }, hold = { "danger", 22, 8, 0 }, car = { "stare", 22, 10, 3 } },
     avada = { cast = { "danger", 35, 25, 0 }, hit = { "danger", 50, 35, 0 }, hold = { "danger", 40, 20, 0 }, car = { "blast", 70, 70, -1 } },
 } :: { [string]: { [string]: { any } } }
 local LEAST, HOLD, SAMPLES = 6, 2.5, 3 -- m: a smaller circle is not worth an event; s between events while a spell is held; polls at once

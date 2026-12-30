@@ -24,7 +24,7 @@ local STICK = { LSTICK_UP = { "LY", 1 }, LSTICK_DOWN = { "LY", -1 }, LSTICK_LEFT
 for k in pairs(STICK) do PADS[#PADS + 1] = k end
 local KNOWN_KEY, KNOWN_PAD = {}, { [""] = true }
 for _, k in ipairs(KEYS) do KNOWN_KEY[k] = true end
-for _, b in ipairs(PADS) do KNOWN_PAD[b] = true; KNOWN_PAD["LB+" .. b] = true end
+for _, b in ipairs(PADS) do KNOWN_PAD[b] = true; KNOWN_PAD["LB+" .. b] = true; KNOWN_PAD["LT+" .. b] = true; KNOWN_PAD["LT+RB+" .. b] = true end
 
 local NICE = { ENTER = "Enter", BACKSPACE = "Backspace", SPACE = "Space", SHIFT = "Shift", CTRL = "Ctrl", ALT = "Alt", TAB = "Tab", CAPSLOCK = "Caps Lock", UP = "Up arrow", DOWN = "Down arrow",
     LEFT = "Left arrow", RIGHT = "Right arrow", HOME = "Home", END = "End", PAGEUP = "Page Up", PAGEDOWN = "Page Down", INSERT = "Insert", DELETE = "Delete",
@@ -81,10 +81,13 @@ local function padHeld(b) -- one button, or a stick pushed that way
 end
 -- UI.order: a button that was down before LB stays what it is on its own (he boosts or turns, then holds LB to aim). UI.single: LB is held for the wand, the sticks fly on
 local early: { [string]: boolean }, lbWas = {}, false
+local chords = false; for _, a in ipairs(ACTIONS) do if a.chord then chords = true end end
 local function alone(b) return early[b] == true or UI.single == true and STICK[b] ~= nil end
 local function padDown(b)
     if b == "" or family == "none" then return false end
     if b:sub(1, 3) == "LB+" then return vise.input.pad_is_down("LB") and not alone(b:sub(4)) and padHeld(b:sub(4)) end
+    if b:sub(1, 6) == "LT+RB+" then return vise.input.pad_is_down("LT") and vise.input.pad_is_down("RB") and padHeld(b:sub(7)) end
+    if b:sub(1, 3) == "LT+" then return vise.input.pad_is_down("LT") and not (vise.input.pad_is_down("RB") and chords) and padHeld(b:sub(4)) end
     -- a button on its own does not count while LB is held for a combination that uses it
     if vise.input.pad_is_down("LB") and not alone(b) then
         for _, other in pairs(bind.pad) do if other == "LB+" .. b then return false end end
@@ -97,6 +100,8 @@ local function nicePad(b)
     if b == "" then return "not set" end
     local ps = family == "dualsense" or family == "dualshock"
     local one = function(x) return ARROW[x] or (ps and PS[x]) or x end
+    if b:sub(1, 6) == "LT+RB+" then return one("LT") .. " + " .. one("RB") .. " + " .. one(b:sub(7)) end
+    if b:sub(1, 3) == "LT+" then return one("LT") .. " + " .. one(b:sub(4)) end
     if b:sub(1, 3) == "LB+" then return one("LB") .. " + " .. one(b:sub(4)) end
     return one(b)
 end
@@ -146,6 +151,7 @@ function UI.pull(id) -- how far: a key or button is 1, a stick or trigger anythi
     end
     return padDown(b) and 1 or 0
 end
+function UI.pad() return family ~= "none" end
 function UI.onPad() return onPad end
 function UI.axis(a) return (menu.open or family == "none") and 0 or vise.input.pad_axis(a) end -- the camera stick
 function UI.close()
@@ -205,9 +211,11 @@ local function captureTick()
     end
     if family == "none" then return end
     local lb = vise.input.pad_is_down("LB")
+    local chord = BY[c.id].chord and vise.input.pad_is_down("LT") and (vise.input.pad_is_down("RB") and "LT+RB+" or "LT+") or nil -- a quick cast: LT, or LT and RB, are its "hold" buttons
     for _, b in ipairs(PADS) do
         local d = padHeld(b)
-        if d and c.seenPad[b] == false then assign("pad", c.id, (lb and "LB+" or "") .. b); return end
+        if BY[c.id].chord and (b == "LT" or b == "RB") then d = false end
+        if d and c.seenPad[b] == false then assign("pad", c.id, (chord or lb and "LB+" or "") .. b); return end
         c.seenPad[b] = d
     end
 end
@@ -327,7 +335,7 @@ end
 local function drawMenu(vw, vh, s)
     local rows = menu.rows; if not rows then return end
     local keysPage = menu.page == 3
-    local rowH, w = 31 * s, (keysPage and 720 or 560) * s
+    local rowH, w = math.min(31, 860 / #rows) * s, (keysPage and 720 or 560) * s
     local h = 98 * s + #rows * rowH + 68 * s
     local x, y = vw - w - 48 * s, math.max(24 * s, (vh - h) / 2)
     vise.ui.draw_rect(x, y, w, h, 0.04, 0.04, 0.06, 0.90, 12 * s)

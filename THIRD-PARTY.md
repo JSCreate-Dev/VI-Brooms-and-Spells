@@ -10,6 +10,10 @@
 
 Some small numbers in the scripts were measured in the two games. They are listed under "Measured values" in [BUILD.md](BUILD.md).
 
+## Fonts
+
+The lettering in our pictures of the spell wheel and the combo pages is **IM Fell** by Igino Marini, under the [SIL Open Font License](https://openfontlicense.org). Only the finished pictures are in this repository and the download, not the font files.
+
 ## Programs in the download
 
 They are not in the source code. Their licence texts are in the download, in `licenses` and next to the programs. Libraries built into them are covered by `licenses/NOTICES.txt`.
@@ -25,6 +29,6 @@ They are not in the source code. Their licence texts are in the download, in `li
 
 ## Downloaded on your PC during the install
 
-- **VISE 1.0.1** (MIT), from its official release page, checked against the published hash.
+- **VISE 1.2.2** (MIT, with parts of s21carloader and vicerpf-core, also MIT; their licence texts are installed with it), from its [official release page](https://github.com/letilav0/VISE/releases/tag/v1.2.2), checked against the published hash.
 - **OpenRage 0.2.0** (MIT, with parts under other terms listed in its own notices), from its [official release page](https://github.com/ragetools/openrage/releases/tag/v0.2.0), checked against the published hash. It reads four files out of your GTA VI.
 - **Oodle and zlib-ng**, which the Hogwarts Legacy reader fetches the first time it runs. Oodle belongs to Epic Games and is not in this download.

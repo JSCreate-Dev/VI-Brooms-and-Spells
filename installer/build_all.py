@@ -65,18 +65,19 @@ def build(hogwarts, gta, tools, work, say=print):
         for s in ("build_fx.py", "books10.py", "wisps10.py", "sheets12.py"): py(c, s)
         png = w / "icon/made/wand_icon.png"; py(c, "icons20.py", w / "pictures/icons", w / "pictures/work/sheets", *([png] if png.is_file() else []))
         four, one = w / "next-four/pictures", w / "pictures/work/sheets/one1.npz"
-        py(c, "sheets_next.py", w / "next-four/textures", w / "avada-trial/textures", four); py(c, "sheet22.py", four, w / "pictures/icons", one, one); py(c, "packsheets.py")
+        py(c, "sheets_next.py", w / "next-four/textures", w / "avada-trial/textures", four); py(c, "sheet22.py", four, w / "pictures/icons", one, one); py(c, "sheet28.py", w / "pictures/icons", one, one); py(c, "packsheets.py")
         shutil.copytree(w / "pictures/scripts/wand_fx", out / "scripts/wand_fx", dirs_exist_ok=True); take(w / "pictures/scripts/lib", "wand_sheet_*.luau", out / "scripts/lib")
     def casting():
         c = w / "clips/converter"
         for s in ("build_levioso.py", "build_victims.py", "build_next.py", "build_struck.py", "build_point.py", "pack_clips.py"): py(c, s)
-        take(w / "clips/mods/stream/addon", "*.zcd", add); take(w / "clips/scripts/lib", "wand_clips.luau", out / "scripts/lib")
+        take(w / "clips/mods/stream/addon", "*.zcd", add); take(w / "clips/scripts/lib", "wand_clips*.luau", out / "scripts/lib")
     def wand():
         m = w / "model/wand-models"; shutil.rmtree(m / "built", ignore_errors=True)
         py(m, "build_model.py", "elder"); py(m, "safe_build.py"); py(m, "build_v4.py")
         shutil.copytree(m / "built/hl_wand_elder/v4-1024/mods", out / "mods", dirs_exist_ok=True)
     def scripts():
         py(w / "runtime", "converter/pack.py"); take(w / "runtime/scripts", "*.luau", out / "scripts"); take(w / "runtime/scripts/lib", "*.luau", out / "scripts/lib"); take(b / "scripts", "*.luau", out / "scripts"); take(b / "scripts/lib", "*.luau", out / "scripts/lib")
+        for d in ("spell_book/folio", "spell_book/wheel", "wand_fx"): take(w / "runtime/scripts" / d, "*.png", out / "scripts" / d)  # our own pictures: the book, the wheel and the ice
 
     # name, what the player reads, function, steps it needs
     steps = [("exports", "Reading models, moves, pictures and sounds from Hogwarts Legacy", exports, ()), ("donors", "Reading a few files from GTA VI", donors, ()), ("scripts", "Scripts", scripts, ()),

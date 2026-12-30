@@ -305,3 +305,111 @@ raw	Phoenix/Content/WwiseAudio/windows/en-us/82631989.wem	wand/sounds-raw
 
 # Brooms: the sound of the called broom
 wem	Phoenix/Content/WwiseAudio/windows/btt_hoverbroom_akb.bnk#606874062	brooms/sounds-raw
+
+# Wand: symbols of Glacius, Bombarda, Descendo, Flipendo, Petrificus Totalus, Arresto Momentum, Crucio, Imperio
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_glacius	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_expulso	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_Descendo	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_flipendo	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_Petrificus	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_arrestomomentum	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_spell_Crucio	wand/pictures/icons
+tex	Phoenix/Content/UI/Icons/Spells/UI_T_imperius	wand/pictures/icons
+
+# Wand: what those spells do to people
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Frozen_ShakeOff_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Frozen_ShakeOff_v2_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Descendo_Grnd_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Descendo_Grnd_Start_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Descendo_Grnd_Loop_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Descendo_Grnd_End_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_PopUp_Bwd_01_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_PopUp_Fwd_01_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_PopUp_InAir_Bwd_01_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Spell_Petrificus_Start_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Spell_Petrificus_Loop_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Spell_Petrificus_SplatGround_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Spell_Petrificus_SplatGround_Hold_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Spell_Petrificus_GetUp_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_Rct_Spell_Petrificus_End_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Cmbt_Rct_Mandrake_Start_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Cmbt_Rct_Mandrake_Loop_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Cmbt_Rct_Crucio_End_01_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_Stumble_Bwd_Dazed_Start_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_Stumble_Bwd_Dazed_Loop_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/DarkWizard/DW_Rct_Stumble_Bwd_Dazed_End_v2_anm	wand/clips/source
+
+# Wand: casting them
+anim	Phoenix/Content/Animation/Human/Hu_Cmbt_Atk_Charge_Expulso_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_BM_Spell_Flipendo_Fwd_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Human/Hu_BM_RF_Cast_Casual_Fwd_Descendo_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Cinematics/Vignette/Avatar/Finishers/Hu_Finisher_Crucio_anm	wand/clips/source
+anim	Phoenix/Content/Animation/Cinematics/Vignette/Avatar/Finishers/Hu_Finisher_Imperio_anm	wand/clips/source
+
+# Wand: their sounds
+wem	Phoenix/Content/WwiseAudio/windows/spells_crucio_akb.bnk#41979533	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#64828210	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_imperius_akb.bnk#67699147	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_imperius_akb.bnk#113108861	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_flipendo_akb.bnk#125609782	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_flipendo_akb.bnk#127350714	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_flipendo_akb.bnk#146536599	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_imperius_akb.bnk#165725542	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#227614819	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_imperius_akb.bnk#301833349	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_imperius_akb.bnk#333690460	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_glacius_akb.bnk#352995937	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#372124085	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_crucio_akb.bnk#381480441	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#386349744	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#387162836	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#424617795	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_imperius_akb.bnk#452861358	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#492818964	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_glacius_akb.bnk#505145767	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_imperius_akb.bnk#505228718	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_arresto_akb.bnk#513278722	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_crucio_akb.bnk#516767810	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_finisher_petrificus_totalus_akb.bnk#542211255	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#586575937	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_arresto_akb.bnk#637015925	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_arresto_akb.bnk#639337914	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_flipendo_akb.bnk#649358844	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#676540027	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#704664843	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_arresto_akb.bnk#705004284	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#745780529	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_arresto_akb.bnk#754548337	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_glacius_akb.bnk#772176981	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_arresto_akb.bnk#792319654	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_flipendo_akb.bnk#794760169	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#804237275	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_arresto_akb.bnk#804541358	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_glacius_akb.bnk#805541289	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_flipendo_akb.bnk#869188070	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#895418720	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#915419509	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_flipendo_akb.bnk#935804705	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_glacius_akb.bnk#978034590	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_expulso_akb.bnk#983558180	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_imperius_akb.bnk#1000612203	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_flipendo_akb.bnk#1035251056	wand/sounds-raw
+wem	Phoenix/Content/WwiseAudio/windows/spells_descendo_akb.bnk#1061629176	wand/sounds-raw
+
+# Wand: spell words, male then female: Glacius, Bombarda, Descendo, Flipendo, Petrificus Totalus, Arresto Momentum, Crucio, Imperio
+raw	Phoenix/Content/WwiseAudio/windows/en-us/841922165.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/1043190814.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/969984928.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/415067700.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/453407210.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/281407661.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/53918446.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/458325789.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/124525740.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/237941025.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/356816293.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/643304772.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/720009727.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/959508088.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/159057105.wem	wand/sounds-raw
+raw	Phoenix/Content/WwiseAudio/windows/en-us/141421331.wem	wand/sounds-raw

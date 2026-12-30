@@ -15,12 +15,14 @@ def source(folder,name):
 def lerp(v,n):
     if len(v)==n: return v
     t=np.linspace(0,len(v)-1,n); k=np.minimum(t.astype(int),len(v)-2); f=(t-k)[:,None]; return v[k]*(1-f)+v[k+1]*f
-def tracks(R,n):
+def tracks(R,n,run_on=False): # run_on: a turn keeps its sign from picture to picture, for clips that turn past half a turn
     out=[]
     for (b,k),v in R['tracks'].items():
         v=lerp(np.asarray(v,float),n)
         if k=='rotation':
-            v=qn(v)*np.where(qn(v)[:,3:]<0,-1,1); c=v[0] if np.abs(v-v[0]).max()<TOL_R else None
+            if run_on: v=qn(v); v=v*(-1 if v[0,3]<0 else 1); v=v*np.cumprod(np.r_[1,np.where((v[1:]*v[:-1]).sum(1)<0,-1,1)])[:,None]
+            else: v=qn(v)*np.where(qn(v)[:,3:]<0,-1,1)
+            c=v[0] if np.abs(v-v[0]).max()<TOL_R else None
         else: c=v[0] if np.abs(v-v[0]).max()<TOL_T else None
         if c is None:
             v=v.copy()

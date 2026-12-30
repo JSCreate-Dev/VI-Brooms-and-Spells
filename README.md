@@ -2,7 +2,7 @@
 
 # VI Brooms and Spells
 
-**Fly real Hogwarts brooms over Leonida. Draw the Elder Wand. Cast eight spells, on foot or in flight.**
+**Fly real Hogwarts brooms over Leonida. Draw the Elder Wand. Cast sixteen spells and chain them into combos, on foot or in flight.**
 
 GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and controller
 
@@ -29,7 +29,7 @@ GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and cont
 - **Cast from the broom:** take out the wand in flight and use your spells. Hold Incendio to pour fire on what you fly past, or tow people and vehicles with Levioso and Accio
 - **The Elder Wand**, drawn, held and aimed the Hogwarts way
 - **Levioso:** throw people up into the air and slam them down, from up to 60 m away. Hold it to carry them around, swing and let go to fling them
-- **Accio:** yank people towards you from up to 60 m away. Hold it to keep them in front of you, let go to hurl them where you aim
+- **Accio:** yank people towards you from up to 60 m away. Hold it to keep them in front of you, let go to hurl them where you aim. Vehicles come sliding over to you, even heavy trucks
 - Slams and throws land with dust, a thud and a small camera shake, stronger the harder the hit
 - **Incendio:** a burst of fire that reaches 10 m, or hold it for a stream. People and vehicles catch fire, and so do objects that can burn. It kills within seconds and spreads to people standing right beside. A vehicle you set alight burns from the spot you hit and should become a wreck after about 7 seconds. The ground keeps burning for about 12 seconds
 - **Avada Kedavra:** you know what this one does. It also blows up vehicles and the ground it hits, and throws people standing right beside the victim. No explosion within 8 m of you or during missions
@@ -37,9 +37,40 @@ GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and cont
 - **Stupefy:** knocks people out for 8 to 10 seconds
 - **Confringo:** a fiery blast that throws people, sets them on fire and explodes on walls and vehicles
 - **Expelliarmus:** disarms people and knocks them back
+- **Glacius** *(new)*: freezes people in ice for 8 seconds
+- **Bombarda** *(new)*: a blast that throws everyone near the spot it hits
+- **Descendo** *(new)*: slams people into the ground. Best on somebody already in the air
+- **Flipendo** *(new)*: flips people head over heels
+- **Petrificus Totalus** *(new)*: they go stiff and fall over like a board
+- **Arresto Momentum** *(new)*: slows people and vehicles to a crawl
+- **Crucio** *(new)*: the painful one. It hurts, but it isn't meant to kill
+- **Imperio** *(new)*: they serve you for 30 seconds and go for whoever is against you
 - **Spells hit what's in the way:** they stop at walls and vehicles, and they work on loose objects too
 - **See what you're casting:** with the wand out, the wand, the current spell and its colored symbol show at the top right
-- Spells work on vehicles too. Levioso lifts any of them, Accio pulls up to 6 tonnes. People nearby panic when they see you cast. The mod never sets your wanted level: spells hurt people as a weapon would, and the game decides the rest
+- Spells work on vehicles too. Levioso lifts any of them and Accio pulls anything on wheels. Stupefy stalls the engine, Arresto Momentum slows a car to walking pace, and Petrificus Totalus stops it in its tracks. Boats, aircraft and trains are left alone. People nearby panic when they see you cast. The mod never sets your wanted level: spells hurt people as a weapon would, and the game decides the rest
+
+### 📖 Spell book, spell wheel and combos
+- **Spell wheel:** with the wand out, hold **Tab** (LB on a controller), point at a spell and let go. Time slows down and the camera stands still while you choose, as with the game's own weapon wheel
+- **Spell book:** press **-** for a page on every spell. Put any spell on any of the wheel's eight places from its page. Four pages are still locked: those spells come in a later update
+- **Quick casts:** hold aim and tap **1 to 8** to cast that spell of your wheel at once
+- **Lock-on:** whoever you hit stays your target, so the next spells find them without aiming. The camera stays yours
+- **Twelve named combos:** cast one spell, then the right one on the same target while the first still works. Its name shows up and it hits harder. They work on vehicles too
+- **All of it can be switched off** in the Delete menu, one by one
+
+| Combo | First | Then |
+|---|---|---|
+| **Falling Star** | Levioso | Descendo |
+| **Cannonball** | Levioso | Depulso |
+| **Cartwheel** | Levioso | Flipendo |
+| **Skyburst** | Levioso | Bombarda |
+| **Return to Sender** | Accio | Depulso |
+| **Welcome Mat** | Accio | Descendo |
+| **Close Quarters** | Accio | Bombarda |
+| **Icebreaker** | Glacius | Depulso |
+| **Cold Snap** | Glacius | Bombarda |
+| **Frostfire** | Glacius | Confringo |
+| **Clipped Wings** | Depulso, Flipendo or Bombarda | Descendo |
+| **Lights Out** | Expelliarmus | Stupefy |
 
 ### ⚙️ Made to be easy
 - **In-game menu** for brooms, spells, settings and keys
@@ -49,6 +80,22 @@ GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and cont
 - **Your GTA VI files stay untouched**
 
 ## What's new
+
+**1.1.0**
+
+1.1.0 doubles the spells to sixteen and gives you a proper way to use them: a spell wheel, a spell book, lock-on, quick casts and twelve named combos. It runs on the newest VISE, 1.2.2, which the installer sets up for you.
+
+- **Eight new spells:** Glacius, Bombarda, Descendo, Flipendo, Petrificus Totalus, Arresto Momentum, Crucio and Imperio.
+- **Spell wheel.** Hold Tab or LB with the wand out, point, let go. Slow motion while it's open, and the camera stands still.
+- **Spell book.** A page for every spell and every combo. Choose there which eight spells sit on your wheel.
+- **Twelve named combos,** such as Falling Star: Levioso, then Descendo. Can be switched off.
+- **Lock-on.** Your spells follow whoever you hit. Mouse 4 or a click of the right stick locks on or lets go.
+- **Quick casts.** Hold aim and tap 1 to 8, or LT and the face buttons on a controller.
+- **Spells do more to vehicles.** Accio now pulls the whole vehicle, even a heavy truck. Stupefy stalls the engine, Expelliarmus throws the doors open and the driver out, and Incendio and Confringo set bigger fires.
+- **Depulso and Stupefy are quicker,** and people Depulso throws no longer jump in mid-air.
+- **VISE 1.2.2** instead of 1.0.1. If you got VISE from an older version of this mod, it's updated for you.
+
+**Coming from an older version?** Download the new zip, extract it into a new folder, close the game and the launcher, and run its **`Install.cmd`** on the same folder as before. No need to uninstall first. Your keys and settings stay.
 
 **1.0.2**
 
@@ -64,8 +111,6 @@ GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and cont
 - **Colored spell symbols** at the top right.
 - The broom's sounds are now always on. N no longer switches them.
 - **Tequila and Vodka Continued:** the installer now accepts both, next to VODKA. This version was played in Vodka Continued 1.1.3. In Tequila 0.8.1 and VODKA only the installing was tested.
-
-**Coming from an older version?** Download the new zip, extract it into a new folder, close the game and the launcher, and run its **`Install.cmd`** on the same folder as before. No need to uninstall first. Your keys and settings stay.
 
 **1.0.1**
 - Fixes the wand staying a flashlight, and the broom's water trail missing, after a longer session.
@@ -84,10 +129,10 @@ GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and cont
 | Internet connection | For the install only: VISE, OpenRage, and two small unpacking libraries for reading Hogwarts Legacy |
 | About 3 GB free space | Most of it is only used during the install and freed again afterwards |
 
-**The installer gets the rest.** You don't need Python, .NET or anything else. It downloads two programs from their official release pages, always the same version, and checks each file before using it: **VISE 1.0.1**, which runs the mod, and [**OpenRage 0.2.0**](https://github.com/ragetools/openrage), which reads a few files out of your GTA VI during the install.
+**The installer gets the rest.** You don't need Python, .NET or anything else. It downloads two programs from their official release pages, always the same version, and checks each file before using it: **VISE 1.2.2**, which runs the mod, and [**OpenRage 0.2.0**](https://github.com/ragetools/openrage), which reads a few files out of your GTA VI during the install.
 
-> ### ⚡ VISE 1.0.1 is installed for you
-> This mod runs on [**VISE**](https://github.com/letilav0/VISE), the script loader, and is built and tested on **version 1.0.1**. The installer downloads exactly that version from VISE's official release page and checks the file before using it. It isn't included in this download.
+> ### ⚡ VISE 1.2.2 is installed for you
+> This mod runs on [**VISE**](https://github.com/letilav0/VISE), the script loader, and is built for **version 1.2.2**. The installer downloads exactly that version from VISE's official release page and checks the file before using it. It isn't included in this download.
 >
 > **No separate ViceHook needed** for the brooms, wand and spells: VISE comes with its own. Only the optional [Vice Peds](#recommended-look-the-part-with-vice-peds) asks for one.
 
@@ -108,7 +153,7 @@ GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and cont
 
 You'll see *"Broom Flight is ready"* in the game. Press **F1** and you're flying.
 
-> **Already have VISE?** Version 1.0.1 is kept as it is. With an older or newer version, the installer tells you and asks before it changes anything. Your other mods are left alone.
+> **Already have VISE?** Version 1.2.2 is kept as it is, and VISE from an older version of this mod is updated for you. With any other version, the installer tells you and asks before it changes anything. Your other mods are left alone.
 
 ### Uninstall
 
@@ -158,11 +203,18 @@ Want the stick the other way round? Turn on **Controller: flip nose up and down*
 | Aim | Right mouse | LT |
 | Cast | Left mouse | RT |
 | Keep a spell going | hold left mouse | hold RT |
+| **Spell wheel** | **hold Tab, let go to choose** | **hold LB, let go to choose** |
+| Put the wand away | tap Tab | tap LB |
+| Quick cast, spells 1 to 4 of the wheel | hold aim + 1 to 4 | hold LT + Y, B, A, X |
+| Quick cast, spells 5 to 8 | hold aim + 5 to 8 | hold LT + RB + Y, B, A, X |
+| Lock on / let go | Mouse 4 | right stick click |
+| Spell book | - | Y while the wheel is open |
 | Next spell | End | LB + X |
 | Next / previous spell while aiming | right / left arrow | tap D-pad right / left |
 | **Menu** | **Delete** | **LB + Y** |
 | Hold your target nearer / farther | , / . | D-pad down / up |
 | Spell brightness | Pause | not set |
+| Depulso and Stupefy, quick or as before | \\ (backslash) | not set |
 
 **On the broom:**
 
@@ -178,6 +230,14 @@ You can't cast in smoke flight or during a roll. **Wand on the broom**, **Fire s
 The wand, spell name and icon at the top right can be turned off with **Current spell on screen** in the Delete menu. **Its height** moves it down.
 
 **Stupefy knocks people out** in the Delete menu: turn it off and people only flinch.
+
+**In the spell wheel** point with the mouse or the right stick, or press 1 to 8. A second key for it is = (LB + left stick click), and it also works on the broom.
+
+**In the spell book** turn pages with left / right, press Up (Y) to put the spell on the wheel, and Down (X) for the list of combos. Backspace (B) closes it.
+
+**Quick casts and TrueKeys:** TrueKeys uses 1 to 6 to change weapons, also while you aim. If you have it, open its `truekeys.ini` and add the empty lines `1 =` to `6 =` under both `[aim]` and `[wheel]`.
+
+**Spell combos**, **Lock on to who you hit**, **Quick casts**, **Spell wheel on Tab / LB** and **Slow motion in the wheel** each have a switch in the Delete menu. With the wheel off, Tab is the game's own again.
 
 Don't want to set Leonida on fire? Turn off **Incendio leaves fire** in the Delete menu. It never leaves fire during missions. Stand back when you cast it: that fire can burn you too.
 
@@ -208,6 +268,8 @@ It's optional, and no characters are included here.
 | **Nothing happens when I press F1** | Get out of your vehicle and give it 20 seconds after loading a save. Still nothing? Look in `vise.log`, in the folder you installed into, for lines starting with `broom:` |
 | **A key does two things** | Another mod uses it too. Press F6 or Delete, open **Keys** and pick another |
 | **My character turned back into Jason** | Vice Peds does that when the game saves. Pick your character again |
+| **The number keys change weapons while I aim** | That's TrueKeys. See the note about it under [Wand](#wand) |
+| **Tab doesn't open GTA's weapon wheel** | With the wand out, Tab opens the spell wheel. Tap Tab to put the wand away, or turn off **Spell wheel on Tab / LB** in the Delete menu |
 | **Spells miss** | Watch the dot in the middle of the screen: bright means the spell has a target, dim means nothing is in range |
 
 Still stuck? Open an issue and attach the installer's `install.log` (in the folder you extracted, your Windows user name is left out of it). If the trouble is in the game, add `vise.log`, which is in the folder you installed into. Have a quick look before you post `vise.log`, because it can contain folder names from your PC.

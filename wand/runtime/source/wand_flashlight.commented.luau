@@ -1,4 +1,4 @@
--- The Elder Wand in place of the flashlight, with Hogwarts Legacy's own hold, point, casts, sounds and four spells, v0.23.0 for GTA VI
+-- The Elder Wand in place of the flashlight, with Hogwarts Legacy's own hold, point, casts, sounds and four spells, v0.26.0 for GTA VI
 -- (VISE 0.9.7 Luau). The game's flashlight is still the item you carry; its model is hidden.
 --
 -- All keys can be changed in the game (Delete opens the menu); the defaults are in lib/wand_menu.luau.
@@ -22,11 +22,11 @@ local CFG = {
     sounds = true, volume = 0.9,
     helpers = true,                                -- also move the sleeve and twist bones with the arm
     lookUp = 55, lookSide = 70,                    -- degrees the pointing arm may leave straight ahead
-    miss = 0.7,                                    -- m beside the crosshair that still counts, when aiming
+    miss = 1.0,                                    -- m beside the crosshair that still counts, when aiming
     cone = 0.9,                                    -- not aiming: 0.9 is about 26 degrees to either side
     body = 0.5, bodyMost = 24,                     -- share of Hogwarts' chest turn that goes along, and the most in degrees; 0 = arm only
     crosshair = true, visuals = true, spell = true, spellAt = 0,              -- drawn on VISE's overlay; false switches them off, the spells stay
-    cars = true, carMost = 6000, carStop = 5.5, carBlast = 19, carJolt = 2.4, -- carJolt: the knock when the green bolt lands, m/s on 1500 kg. vehicles: heaviest one that Accio pulls (kg; Levioso lifts any), how far from you it stops (m), how hard Avada Kedavra blasts: the push on 1500 kg (m/s); a 5000 kg truck gets 55 % of it, a 900 kg car 125 %, nothing goes faster than 25
+    cars = true, carMost = 60000, carStop = 5.5, carBlast = 19, carJolt = 2.4, -- carJolt: the knock when the green bolt lands, m/s on 1500 kg. vehicles: heaviest one that Accio pulls (kg; Levioso lifts any), how far from you it stops (m), how hard Avada Kedavra blasts: the push on 1500 kg (m/s); a 5000 kg truck gets 55 % of it, a 900 kg car 125 %, nothing goes faster than 25
     glide = true,                                  -- move people with speed, so their animation keeps playing; false = put them in place every frame, as v0.8 did
     lift = 2.2, floatFor = 3.0,                    -- m and s; Hogwarts' own height is not in its files, matched by eye
     push = 9.0,                                    -- m/s, how hard Avada Kedavra throws the one it kills (2)
@@ -97,7 +97,8 @@ local function call(name, sig, ...)
     end
     return table.unpack(r, 2, r.n)
 end
-local function now() return vise.time.clock() end
+Own.slow = require("wand_slow") -- the clock of all spells; it slows down with the game while the spell wheel is held open
+local now = Own.slow.now
 function Own.aiming() return Own.ride.on or call("PLAYER::IS_PLAYER_FREE_AIMING", "i32->b", 0) == true end -- GTA knows of no aiming on the broom
 local J = vise.joaat
 local ITEM, MODEL = J(CFG.item), vise.mm3_64(CFG.model)
@@ -342,11 +343,18 @@ local function sample(clip, t, loop)
     if c.n == 1 then return a end
     return mix(a, table.move(c.v, (i + 1) * m + 1, (i + 2) * m, 1, table.create(m, 0)), f - i)
 end
-local function arm(ped, clip, blend, loop, again)
+-- the quick release of Depulso and Stupefy (Four.fire): the spell leaves after a.fire seconds. The clip runs faster up to Hogwarts' mark, then eases back to its own pace; every other cast is as it was
+function Load.mark(a) return a.fire or SWING[a.clip] end
+function Load.clipAt(a, age) -- s into the clip, age s after the click
+    local m = SWING[a.clip]; if not m then return age elseif not a.fire then return math.max(0, age - LEAD) end
+    m -= LEAD; local lead = 0.05; local rate = m / (a.fire - lead); if age <= a.fire then return math.max(0, age - lead) * rate end
+    local past = age - a.fire; return m + past + (rate - 1) * 0.1 * (1 - math.exp(-past / 0.1))
+end
+local function arm(ped, clip, blend, loop, again, fire)
     if Load.state ~= "ready" or (Arm.clip == clip and Arm.ped == ped and not Arm.stopping and not again) then return end
     local same = Arm.ped == ped and Arm.w > 0
     Arm = { ped = ped, clip = clip, t = now(), last = Arm.last, loop = loop, blend = blend, from = same and Arm.now or nil, now = same and Arm.now or nil, w = same and Arm.w or 0, seen = Arm.seen,
-        have = Arm.ped == ped and Arm.have or nil, male = Arm.male, dir = Arm.ped == ped and Arm.dir or nil, sk = same and Arm.sk or 0, noHelp = Arm.ped == ped and Arm.noHelp or nil, at = Arm.at, atUntil = Arm.atUntil }
+        have = Arm.ped == ped and Arm.have or nil, male = Arm.male, dir = Arm.ped == ped and Arm.dir or nil, sk = same and Arm.sk or 0, noHelp = Arm.ped == ped and Arm.noHelp or nil, at = Arm.at, atUntil = Arm.atUntil, fire = fire }
 end
 -- ---- where the arm points ----
 local Cam = {} -- p, f, at: once per tick
@@ -454,7 +462,7 @@ local function bodyGone(ped)
     Body.on, Body.W, Body.w, Body.t = nil, nil, 0, nil
 end
 local function bodyTurn(ped, t, dt, rows) -- adds the spine rows; returns how far the chest is turned, in its own axes
-    local fire = SWING[Arm.clip]; local age = t - Arm.t
+    local fire = Load.mark(Arm); local age = t - Arm.t
     local want = fire and CFG.body > 0 and not Body.off and not Arm.stopping and age < fire + 0.3
     if want and not Body.W then Body.W = readSpine(ped); if not Body.W then Body.off = true; log("the spine cannot be read: arm only") end end
     if not Body.W then return nil end
@@ -462,7 +470,7 @@ local function bodyTurn(ped, t, dt, rows) -- adds the spine rows; returns how fa
     if Body.w <= 0 then bodyGone(ped); return nil end
     local c = Load.unpack(CLIPS[Arm.clip])
     if c.t then -- Hogwarts' chest at this moment
-        local f = math.clamp((age - LEAD) / c.len, 0, 1) * (c.n - 1); local i = math.min(math.floor(f), c.n - 2)
+        local f = math.clamp(Load.clipAt(Arm, age) / c.len, 0, 1) * (c.n - 1); local i = math.min(math.floor(f), c.n - 2)
         Body.q = mix(table.move(c.t, i * 4 + 1, i * 4 + 4, 1, {}), table.move(c.t, i * 4 + 5, i * 4 + 8, 1, {}), f - i)
     end
     if not Body.q then return nil end
@@ -501,8 +509,8 @@ local function armTick(ped)
         pcall(Pose.clear_all); Body.on = nil; Arm = { clip = nil, w = 0, seen = Arm.seen, last = t }; log("arm handed back to the game"); return
     end
     if Arm.w <= 0 then return end
-    local cast = SWING[Arm.clip]
-    local q = sample(Arm.clip, cast and math.max(0, t - Arm.t - LEAD) or t - Arm.t, Arm.loop)
+    local cast = Load.mark(Arm)
+    local q = sample(Arm.clip, Load.clipAt(Arm, t - Arm.t), Arm.loop)
     local k = math.clamp((t - Arm.t) / Arm.blend, 0, 1)
     if Arm.from and k < 1 then q = mix(Arm.from, q, k * k * (3 - 2 * k)) end
     local rows = {}
@@ -557,7 +565,7 @@ local function armWant(ped) -- Hogwarts' timing: 0.4 s draw, the hold takes over
     local aim = Own.aiming()
     if Arm.ped ~= ped or not Arm.clip or Arm.stopping then arm(ped, Own.ride.on and "wand_point" or "wand_draw", Own.ride.on and 0.3 or 0.1, Own.ride.on == true)
     elseif Arm.clip == "wand_draw" and now() - Arm.t < 0.3 then return
-    elseif SWING[Arm.clip] and now() - Arm.t < SWING[Arm.clip] + (TAIL[Arm.clip] or 0.4) then return -- let the swing end in its point
+    elseif SWING[Arm.clip] and now() - Arm.t < Load.mark(Arm) + (TAIL[Arm.clip] or 0.4) then return -- let the swing end in its point
     elseif aim or Hold.arm() then arm(ped, "wand_point", 0.25, true)
     else arm(ped, "wand_hold", 0.45, true) end
 end
@@ -790,19 +798,24 @@ local function findTarget(me, aim, spell, quiet) -- also gives why the one under
         if not seen[p] then near += 1; seen[p] = true end
         local v = { c[1] - o[1], c[2] - o[2], c[3] - o[3] }; local along = v[1] * f[1] + v[2] * f[2] + v[3] * f[3]; local len = size(v); local away = size(sub(c, { x, y, z }))
         local s = hit and hit - 1 or nil -- beside the crosshair a person goes before a vehicle
-        if not s and aim then local beside = math.sqrt(math.max(0, len * len - along * along)); if beside <= math.max(CFG.miss, along * 0.04) then s = beside * 4 + along * 0.1 end
+        if not s and aim then local beside = math.sqrt(math.max(0, len * len - along * along)); if beside <= math.max(CFG.miss, along * 0.055) then s = beside * 4 + along * 0.1 end
         elseif not s and len > 0.3 and math.abs(v[3]) < 3 and (v[1] * f[1] + v[2] * f[2]) / math.max(0.01, math.sqrt(v[1] * v[1] + v[2] * v[2])) >= CFG.cone then s = len end
         local no
         if away > spell.range + (car and 2 or 0) then no = "too far away"
         elseif not s or (along <= 0 and not hit) then no = aim and "beside the crosshair" or "not in front of you"
         else
-            if car then no = CAR.unfit(p, me, spell.id) else no = unfit(p, me); if no and CAR.lies and CAR.lies(p, no, spell.id) then no = nil end; no = no or (Fx[p] and not (spell.breaks and Fx[p].kind ~= "avada" or spell.id == "accio" and Fx[p].kind == "levioso") and "still under a spell") or nil end
+            if car then no = CAR.unfit(p, me, spell.id) else no = unfit(p, me); if no and CAR.lies and CAR.lies(p, no, spell.id) then no = nil end; no = no or (Fx[p] and not (spell.breaks and Fx[p].kind ~= "avada" or spell.id == "accio" and Fx[p].kind == "levioso" or Fx[p].kind == "glacius") and "still under a spell") or nil end
             if not no and s < score then
                 if hit or call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY", "h,h,b,b->b", me, p, true, false) == true or Ray.clear(me, { x, y, z + 0.5 }, c) then best, score, dist = p, s, away
                 else no = "behind something" end
             end
         end
         why[p] = no
+    end
+    local lk = Own.lock and Own.lock.get(me, o, f) -- lib/wand_lock.luau: the one locked on to comes first
+    if lk then consider(lk, 1, CAR.is(lk)); local no = why[lk]
+        if best then if not quiet then log(string.format("target: locked on to, %.1f m away", dist)) end; return best, dist, nil end
+        if no and no ~= "too far away" then if quiet then return nil, 0, nil, no end; return nil, 0, "not this one: " .. no end
     end
     -- 1: what is under the crosshair: a thin ray, then two rings of rays around it, 0.2 and 0.45 m wide
     local how, rays, met = "ray", 0, 0; Own.obj = nil
@@ -870,6 +883,7 @@ local Fly = { live = {}, back = {}, front = {}, most = 6, pieces = 700, lights =
         incendio = { col = { 1.0, 0.50, 0.14 }, core = { 1.0, 0.82, 0.60 }, light = { 255, 105, 30 }, speed = 20, gain = 400, top = 100, flash = 0.3 }, -- between its trail { 1.00, 0.40, 0.08 } and its sparks
         avada = { col = { 0.32, 1.00, 0.50 }, core = { 0.86, 1.0, 0.91 }, light = { 108, 255, 100 }, speed = 20, gain = 400, top = 50, flash = 0.8 },
     } }
+function Fly.linger(e) return Fly.lock and Fly.lock.linger(e) or 0 end
 function Fly.time(id, d) -- seconds for d metres: starts at 20 m/s and is pulled towards the target, as in Hogwarts
     local l = Fly.look[id]; local d1 = (l.top * l.top - l.speed * l.speed) / (2 * l.gain)
     if d <= d1 then return (math.sqrt(l.speed * l.speed + 2 * l.gain * d) - l.speed) / l.gain end
@@ -1656,7 +1670,7 @@ end
 function Fly.one(s, me) -- true when it is over
     local t = now() - s.at; local l = Fly.look[s.id]
     if t < 0 then -- the glow at the tip while the arm winds up; Hogwarts lets it grow for 0.3 to 0.35 s
-        local k = 1 + t / 0.35; local tip = k > 0 and Fly.tip(s.ped)
+        local k = 1 + t / (s.q and s.q.wind or 0.35); local tip = k > 0 and Fly.tip(s.ped)
         if tip then Fly.pic("glow", tip, 0.30, s.id == "incendio" and Fly.mix({ 0.45, 0.75, 1 }, l.col, k) or l.col, 0.7 * k); Fly.pic("flare", tip, 0.18, l.core, 0.8 * k * k); Fly.shine(tip, s.id, 4, (s.id == "avada" and 6 or 3) * k) end
         if tip and s.id == "avada" and Fly.r then for i = 1, 8 do local x = i * 2.4 - t * 6; local w = 0.22 * (1 - k) + 0.03; Fly.line({ tip, off(tip, Fly.r, Fly.u, math.cos(x) * w, math.sin(x) * w), off(tip, Fly.r, Fly.u, math.cos(x + 0.7) * w * 1.6, math.sin(x + 0.7) * w * 1.6) }, 0.02, l.col, l.core, k) end end -- its green ribbons run together at the tip
         return false
@@ -1937,7 +1951,7 @@ function Fly.more(me)
 end
 
 -- ---- back into the game world: what a person does afterwards is GTA's own choice ----
-local After = {} -- people a spell let go of, looked at once more 3 seconds later
+local After = {}; Fly.easing = {} -- easing: clips that go on until the fall has really begun. After: people a spell let go of, looked at once more 3 seconds later
 local WATCH = { "SKEL_Head", "SKEL_Pelvis", "SKEL_L_Hand" }
 local function speedOf(p) local x, y, z = call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", p, -1); return x and { x, y, z } or { 0, 0, 0 } end
 local function poseStep(e, what) -- the biggest jump of head, hips or hand from one frame to the next, beyond their speed
@@ -2025,13 +2039,20 @@ function Down.tick()
         end
     end
 end
+function Fly.letGo(all) -- the clip ends once the game's own fall has them. Ended sooner, the body blends towards standing for those few frames and then drops: that was the jump
+    for p, c in pairs(table.clone(Fly.easing)) do local there = exists(p)
+        if all or not there or now() > c.till or call("PED::IS_PED_RAGDOLL", "h->b", p) == true then Fly.easing[p] = nil
+            if there then call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", p, J(CLIP[c.clip][1]), J(c.clip), 0.35); if not all and now() > c.till then log(c.clip .. ": the fall did not begin within half a second") end end end
+    end
+end
 local function afterTick(me)
     if not Safe.run("impacts", Down.tick) then table.clear(Down.list) end
     if Fly.four and not Safe.run("weapon dropping", Fly.four.tick) then Fly.four.clear() end
     if not Safe.run("explosions", Boom.tick, me) then table.clear(Boom.soon) end
     for p, k in pairs(table.clone(Fly.kicks)) do -- the fall takes a few frames to begin: the push is given once more then
-        if now() > k.till or not exists(p) then Fly.kicks[p] = nil elseif call("PED::IS_PED_RAGDOLL", "h->b", p) == true then Fly.kicks[p] = nil; call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", p, k.v[1], k.v[2], k.v[3]) end
+        if now() > k.till or not exists(p) then Fly.kicks[p] = nil elseif call("PED::IS_PED_RAGDOLL", "h->b", p) == true then Fly.kicks[p] = nil; call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", p, k.v[1], k.v[2], k.v[3] - (k.at and 9.81 * (now() - k.at) or 0)) end
     end
+    Fly.letGo(false)
     for i = #After, 1, -1 do local a = After[i]
         if not exists(a.ped) then table.remove(After, i)
         elseif not a.told then
@@ -2210,10 +2231,11 @@ local function carTick(me)
                     if e.up > 0.05 or e.far > 0.1 then e.free = true elseif age > 0.5 then Fly.solid.stuck(v, e.name); e.throw, e.slam = nil, nil; carRelease(e, "it does not move"); continue elseif not e.woke and age > 0.1 then e.woke = true; Fly.solid.wake(v) end
                 end
                 if Hold.car(e, me, x, y, z, age) then -- done
+                elseif e.kind == "accio" and not e.thing and CAR.pull and CAR.pull(e, me, x, y, z, age, Hold.on(e) and not e.held) then -- lib/wand_cars.luau; what follows is for things, and for vehicles should that part fail
                 elseif e.kind == "levioso" then
                     local top = e.lift or CFG.lift; local long = CFG.liftTime * e.slow; local h, up = top, 0 -- height wanted and how fast it changes
                     if e.stage == "lift" then local k = math.min(1, age / long); h = top * k * k * (3 - 2 * k); up = top * 6 * k * (1 - k) / long; if k == 1 then e.stage, e.t = "float", now() end
-                    elseif e.stage == "float" then if age >= CFG.floatFor then if CFG.slam > 0 then e.slam = true; carRelease(e, "slammed"); continue end; e.stage, e.t = "drop", now() end
+                    elseif e.stage == "float" then if age >= CFG.floatFor + Fly.linger(e) then if CFG.slam > 0 then e.slam = true; carRelease(e, "slammed"); continue end; e.stage, e.t = "drop", now() end
                     else long = 1.4 * e.slow; local k = math.min(1, age / long); h = top * (1 - k * k * (3 - 2 * k)); up = -top * 6 * k * (1 - k) / long; if k == 1 and (z - e.base < 0.03 or age > long + 0.8) then e.stage = "down" end end
                     local g = ground(x, y, z); if g and math.abs(g + e.off - e.base) < 1.5 then e.base += (g + e.off - e.base) * 0.1 end -- follows the road, not every kerb
                     local damp = math.exp(-1.5 * (now() - e.born)) -- Hogwarts' LinearDamping while floating
@@ -2258,8 +2280,9 @@ local function releaseNow(e, why, fall) -- every way out ends here
     call("ENTITY::SET_ENTITY_HAS_GRAVITY", "h,b->", p, true)
     local limped = (fall or heightOf(e) > 0.3 and e.kind ~= "accio") and not dead and limp(p, 700, 2000)
     if limped and quick > 0.2 and quick < (CFG.quick or 30) then call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", p, v[1], v[2], v[3]) end
-    if kick then if limped then Fly.kicks[p] = { v = v, till = now() + 0.4 } end; Fly.down.watch(p, e.name, false, v, 0.9); Fly.harm("later", 0.35, p, CFG.slamHurt, e.name .. " throws a person") end
-    if e.clip and not e.hand then call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", p, J(CLIP[e.clip][1]), J(e.clip), 0.35) end
+    if kick then if limped then Fly.kicks[p] = { v = v, till = now() + 0.4, at = e.ease and now() or nil } end; Fly.down.watch(p, e.name, false, v, 0.9); Fly.harm("later", 0.35, p, CFG.slamHurt, e.name .. " throws a person") end
+    if limped and e.ease and e.clip then Fly.easing[p] = { clip = e.clip, till = now() + 0.5 }
+    elseif e.clip and not e.hand then call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", p, J(CLIP[e.clip][1]), J(e.clip), 0.35) end
     if not dead and not limped and not e.hand then call("TASK::CLEAR_PED_TASKS", "h,b,b->", p, true, false) end
     if e.blocked == false then call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", p, false) end
     if not dead and not e.struck and not e.hand and why ~= "Avada Kedavra" and why ~= "script stopped" and why ~= "script error" then
@@ -2374,7 +2397,7 @@ function TICK.levioso(e, age, done)
         if done then e.loop = play("levioso_float", { e.x, e.y, e.z + 1 }); stage(e, "float", "levioso_float", 0.2, true) end
     elseif e.stage == "float" then
         setHeight(e, e.lift)
-        if age >= CFG.floatFor then if CFG.slam > 0 then e.slam = true; release(e, "slammed", true) else drop(e) end end
+        if age >= CFG.floatFor + Fly.linger(e) then if CFG.slam > 0 then e.slam = true; release(e, "slammed", true) else drop(e) end end
     elseif e.stage == "drop" then
         local k = math.clamp((age / 1.133 - 0.4) / 0.55, 0, 1); setHeight(e, e.from * (1 - k * k))
         if done then setHeight(e, 0); stage(e, "land", "levioso_land", 0.45, false) end
@@ -2707,7 +2730,7 @@ function Fly.kick(e, k) -- the speed someone leaves with: swung sideways they ke
     log(string.format("%s: %s with %.1f m/s", e.name, out[3] < -math.sqrt(out[1] ^ 2 + out[2] ^ 2) and "driven into the ground" or "thrown", l)); return out
 end
 do local ok, m = pcall(require, "wand_solid"); Fly.solid = ok and m or nil; Own.solid = Fly.solid
-    if ok then m.setup({ call = call, log = log, now = now, joaat = J, ray = Ray, chest = chest, way = Fly.way, half = CAR.half, most = CFG.carMost, wand = function() return P.h end, tip = function(p) return Fly.tip(p) or tipPoint(p) end,
+    if ok then m.setup({ call = call, log = log, now = now, joaat = J, ray = Ray, chest = chest, way = Fly.way, half = CAR.half, most = 6000, wand = function() return P.h end, tip = function(p) return Fly.tip(p) or tipPoint(p) end,
         riding = function(h) return call("ENTITY::IS_ENTITY_A_PED", "h->b", h) == true and call("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", h, false, false, false) == true and call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", h, false) or nil end })
     else log("spells pass through things, the module is missing: " .. tostring(m)) end end
 Fly.things = {}
@@ -2810,7 +2833,7 @@ function Fly.blocked(s, b, me)
     if s.fx then s.fx.target = nil end; Hold.now = s.press
     if car then what = "a vehicle"; why = not CFG.cars and "vehicles are off" or CAR.unfit(car, me, id)
         if not why then took = true; if s.fx then s.fx.target = car end; part("spell on a vehicle", CAR[id], car, me, car ~= h and h or nil); Fly.tell(id, "car", p) end
-    elseif person then what = "a person"; why = unfit(h, me); if why and Fly.four and Fly.four.lies(h, why, id) then why = nil end; why = why or Fx[h] and "still under a spell" or nil
+    elseif person then what = "a person"; why = unfit(h, me); if why and Fly.four and Fly.four.lies(h, why, id) then why = nil end; why = why or Fx[h] and Fx[h].kind ~= "glacius" and "still under a spell" or nil
         if not why then took = true; if s.fx then s.fx.target = h end; part("spell", HIT[id], h, me); if Fx[h] or id == "incendio" then Fly.tell(id, "hit", p) end end
     elseif h then what = "a thing"; why = Fly.solid.why(h); local fast = not why and Fly.solid.held(h)
         if Fly.four and Fly.four.is[id] then took = Fly.four.meets(id, me, p, b, h, why, fast)
@@ -2855,7 +2878,7 @@ end
 local function castNow(ped, aim) -- returns the seconds until the next cast may start
     local s = SPELLS[Spell.n]
     local swing = s.swing or Fly.four and Fly.four.swing(s.id); if not swing then Spell.swing = Spell.swing % 3 + 1; swing = "cast_" .. Spell.swing end
-    local fire = SWING[swing]; Hold.start(s.id, fire)
+    local quick = Fly.four and Fly.four.fire(s.id); local fire = quick or SWING[swing]; Hold.start(s.id, fire)
     part("sound", function()
         if Spell.sex ~= ped then Spell.sex = ped; Spell.voice = call("PED::IS_PED_MALE", "h,i32->b", ped, 0) == false and "female" or "male"; log("spoken lines: " .. Spell.voice) end
         table.insert(Snd.queue, { at = now(), ped = ped, file = s.id .. "_voice_" .. (Spell.voice or "male"), voice = true })
@@ -2866,7 +2889,7 @@ local function castNow(ped, aim) -- returns the seconds until the next cast may 
         if not CFG.clips or Load.state ~= "ready" or Move.off then
             local why = Move.off and "the arm was let go earlier; put the wand away and out again" or "the arm poses are off (" .. tostring(Load.state) .. ")"
             log("no swing: " .. why)
-        else arm(ped, swing, 0.2, false, true) end
+        else arm(ped, swing, quick and 0.12 or 0.2, false, true, quick) end
     end)
     local p, dist, no = part("search for a target", findTarget, ped, aim, s); Fly.aimed = p ~= nil
     local thing = not p and Own.obj or nil; local to = p and chest(p) or thing and thing.ring > 1 and thing.p or missPoint(ped, aim, s.range); local q
@@ -2874,12 +2897,13 @@ local function castNow(ped, aim) -- returns the seconds until the next cast may 
         local r = CAR.rider[p]; q = { press = Hold.press, car = CAR.is(p), rider = r and now() - r[2] < 0.05 and r[1] or nil, ped = ped, target = p, id = s.id, dist = dist, clicked = now(), hitAt = now() + fire + Fly.time(s.id, dist) }
         local c = chest(p); if c then Arm.at, Arm.atUntil = c, now() + fire + 0.4 end
     else q = { miss = true, press = Hold.press, ped = ped, id = s.id, dist = 0, clicked = now(), hitAt = math.huge }; log(s.name .. ": " .. (no or thing and "a thing under the crosshair" or "nobody there")) end
-    q.ride = Own.ride.on or nil; q.to, q.at = to, now() + fire; local m = pos0(ped); q.late = q.at + (to and m and Fly.time(s.id, size(sub(to, m))) or 0) + (Fly.solid and 0.5 or 0); table.insert(Shots, q)
+    q.ride = Own.ride.on or nil; q.wind = quick; q.to, q.at = to, now() + fire; local m = pos0(ped); q.late = q.at + (to and m and Fly.time(s.id, size(sub(to, m))) or 0) + (Fly.solid and 0.5 or 0); table.insert(Shots, q)
     part("visuals", function() if to then Fly.cast(ped, s.id, p, to, now() + fire, q) end end)
     return fire + (Fly.four and Fly.four.rest(s.id) or 0.33) -- Hogwarts allows the next heavy cast 10 frames after the spell left
 end
 local function castOff(why, gently) -- wand gone: nothing more is said, fired or held up
     Snd.queue = {}; Shots = {}; Fly.clear(); Hold.clear()
+    if not gently then Fly.letGo(true) end
     for _, s in ipairs(Snd.live) do stopSound(s.id) end; Snd.live = {}
     for _, e in pairs(table.clone(Fx)) do
         if not gently then release(e, why) elseif e.kind == "levioso" and not e.held then drop(e) end -- the others are over by themselves within seconds
@@ -3031,9 +3055,10 @@ local function outTick(ped)
     if not D.melee and call("PED::IS_PED_IN_MELEE_COMBAT", "h->b", ped) then D.melee = true; log("WARNING: the game says you are in a fist fight with the wand out") end
 
     clickTick(ped, light)
+    if Menu.hit("feel") then Menu.step("quick") end
     if CFG.visuals and Menu.hit("bright") then Menu.step("bright") end
     local by = Menu.hit("next") and 1 or Fly.four and Fly.four.turned(Own.aiming() or vise.input.is_down("RMB") or vise.input.pad_is_down("LT"), Menu.isOpen() or wheel(), Hold.fire ~= nil or Hold.struck ~= nil or Hold.pend ~= nil or pressed() ~= nil or Hold.press ~= nil and Hold.long(), Menu) or 0
-    if by ~= 0 then local n = (Spell.n - 1 + by) % #SPELLS + 1; D.next = nil; Hold.stop("another spell"); setSpell(n); Menu.picked(n); if not CFG.spell then Menu.show(SPELLS[n].name) end end
+    if by ~= 0 then local n = Menu.cycle(Spell.n, by); D.next = nil; Hold.stop("another spell"); setSpell(n); Menu.picked(n); if not CFG.spell then Menu.show(SPELLS[n].name) end end
 end
 
 local broken, lastPick = false, nil
@@ -3042,21 +3067,21 @@ local broken, lastPick = false, nil
     local fine, e = pcall(m.setup, { fly = Fly, call = call, log = log, now = now, cfg = CFG, hit = HIT, tick = TICK, car = CAR, clip = CLIP, dict = Dict, spells = SPELLS, fx = Fx, cars = Cars, play = play, near = People.near, unfit = unfit, unfitCar = CAR.unfit,
         begin = begin, stage = stage, release = release, place = place, turn = turn, along = along, pathFor = pathFor, ground = ground, heightOf = heightOf, limp = limp, speedOf = speedOf, massOf = CAR.mass, half = CAR.half, boom = Boom,
         ray = function(...) return Ray.cast(...) end, crack = function(...) if Fly.solid then Fly.solid.crack(...) end end, shove = function(...) if Fly.solid then Fly.solid.shove(...) end end,
-        burn = function(p, after, at, name) local b = Burn[p]; if b then stopSound(b.sound) end; Burn[p] = { at = now() + after, unlit = true, till = now() + after + CFG.burnFor, sound = play("incendio_fire", at), name = name } end })
-    if fine then Fly.four = m; Snd.loud = m.loud else log("only the first four spells: " .. tostring(e)); for i = #SPELLS, 5, -1 do SPELLS[i] = nil end end
+        show = function(...) Menu.combo(...) end, menu = Menu, chest = chest, cam = function() return Cam end, selected = function() return SPELLS[Spell.n].id end, find = function(me) return (findTarget(me, true, SPELLS[Spell.n], true)) end, clips = CLIPS, swings = SWING, burn = function(p, after, at, name) local b = Burn[p]; if b then stopSound(b.sound) end; Burn[p] = { at = now() + after, unlit = true, till = now() + after + CFG.burnFor, sound = play("incendio_fire", at), name = name } end })
+    if fine then Fly.four = m; Own.lock = Fly.lock; Snd.loud = m.loud else log("only the first four spells: " .. tostring(e)); for i = #SPELLS, 5, -1 do SPELLS[i] = nil end end
 end)()
 do
-    local GET = { spell = function() return CFG.spell end, spellAt = function() return CFG.spellAt end, sounds = function() return CFG.sounds end, crosshair = function() return CFG.crosshair end, knock = function() return Fly.four ~= nil and Fly.four.knock end, effects = function() return CFG.visuals end, bright = function() return Fly.bright end,
+    local GET = { lock = function() return Fly.lock ~= nil and Fly.lock.on end, combos = function() return Fly.four ~= nil and Fly.four.combo ~= nil and Fly.four.combo.on end, spell = function() return CFG.spell end, spellAt = function() return CFG.spellAt end, sounds = function() return CFG.sounds end, crosshair = function() return CFG.crosshair end, knock = function() return Fly.four ~= nil and Fly.four.knock end, quick = function() return Fly.four ~= nil and Fly.four.quick end, carfx = function() return Fly.four ~= nil and Fly.four.cars ~= nil and Fly.four.cars.on end, effects = function() return CFG.visuals end, bright = function() return Fly.bright end,
         ride = function() return Own.ride.allow == true end, ridefire = function() return Own.ride.fire == true end, ridetow = function() return Own.ride.tow == true end, lumos = function() return CFG.lumos end, shake = function() return CFG.shake end, panic = function() return Fly.panic ~= nil and Fly.panic.on end, leave = function() return Fly.left == nil or Fly.left.on end }
     local SET = {
         sounds = function(v) CFG.sounds = v; if not v then Snd.queue = {}; for _, s in ipairs(Snd.live) do stopSound(s.id) end; Snd.live = {} end end,
-        spell = function(v) CFG.spell = v end, knock = function(v) if Fly.four then Fly.four.knock = v end end, spellAt = function(v) CFG.spellAt = v end, crosshair = function(v) CFG.crosshair = v end, effects = function(v) CFG.visuals = v; CFG.gtaFire = v; if not v then Fly.clear() end end, bright = function(v) Fly.bright = math.max(v, 0.5) end,
+        lock = function(v) if Fly.lock then Fly.lock.on = v end end, combos = function(v) if Fly.four and Fly.four.combo then Fly.four.combo.on = v end end, spell = function(v) CFG.spell = v end, knock = function(v) if Fly.four then Fly.four.knock = v end end, quick = function(v) if Fly.four then Fly.four.quick = v end end, carfx = function(v) if Fly.four and Fly.four.cars then Fly.four.cars.on = v end end, spellAt = function(v) CFG.spellAt = v end, crosshair = function(v) CFG.crosshair = v end, effects = function(v) CFG.visuals = v; CFG.gtaFire = v; if not v then Fly.clear() end end, bright = function(v) Fly.bright = math.max(v, 0.5) end,
         lumos = function(v) CFG.lumos = v end, leave = function(v) if Fly.left then Fly.left.on = v end end, shake = function(v) CFG.shake = v end,
         panic = function(v) if Fly.panic then Fly.panic.on = v end end,
         ride = function(v) Own.ride.allow = v end, ridefire = function(v) Own.ride.fire = v end, ridetow = function(v) Own.ride.tow = v end,
     }
     local names = {}; Own.icons = {}; for i, s in ipairs(SPELLS) do names[i] = s.name; Own.icons[i] = string.sub(s.id, 1, 5) end
-    Menu.setup({ icon = function(...) return Fly.sheets ~= nil and Fly.sheets.draw(...) end, spells = names, icons = Own.icons, log = log, selected = function() return Spell.n end, wheel = wheel,
+    Menu.setup({ gold = function() local c, l = Fly.four and Fly.four.combo, Fly.lock; return c and c.on and l and l.p and c.slots(l.p) or "" end, icon = function(...) return Fly.sheets ~= nil and Fly.sheets.draw(...) end, spells = names, icons = Own.icons, log = log, selected = function() return Spell.n end, wheel = wheel, rest = function() return D and P.on and D.castAt - now() or 9 end,
         pick = function(n) if n ~= Spell.n then if D then D.next = nil end; Hold.stop("another spell"); setSpell(n) end end,
         get = function(id) return GET[id]() end, set = function(id, v) SET[id](v) end,
         blocked = function() if broken then return "switched off" end; local ped = vise.native.available() and call("PLAYER::PLAYER_PED_ID", "->h"); if not exists(ped) then return "no player" end; return whyNot(ped) end })
@@ -3075,7 +3100,7 @@ function Early.tick(ped)
         if call("STREAMING::HAS_MODEL_LOADED", "u64->b", MODEL) then Early.model = true; log("wand model loaded before the wand is out") else call("STREAMING::REQUEST_MODEL", "u64,i32->", MODEL, 0) end end
 end
 local function tick()
-    Menu.tick(call, Hold.press ~= nil or #Fly.live > 0); if D then Menu.spell(string.sub(SPELLS[Spell.n].id, 1, 5), SPELLS[Spell.n].name) end
+    Menu.tick(call, Hold.press ~= nil or #Fly.live > 0, Hold.press ~= nil); if D then Menu.spell(string.sub(SPELLS[Spell.n].id, 1, 5), SPELLS[Spell.n].name) end
     local key = false
     if Menu.hit("draw") then Menu.wait = now() end -- with LB held the weapon wheel is open: take the wand out when it has closed
     if Menu.wait then if vise.input.pad_is_down("LB") then Menu.late = now() + 0.25 elseif now() >= (Menu.late or 0) then key = true; Menu.wait, Menu.late = nil, nil end end
@@ -3104,12 +3129,12 @@ vise.on_tick(function()
     if Menu.bad and Menu.bad ~= Menu.told then Menu.told = Menu.bad; log("the menu cannot be drawn: " .. Menu.bad) end
     if type(Fly.nopic) == "string" then log("picture not drawn: wand_fx/" .. Fly.nopic .. ".png"); Fly.nopic = true end
     if broken or not vise.native.available() then return end
-    Fly.Cost.frame(); local c0 = Fly.Cost.on and Fly.Cost.clock(); local ok, err = pcall(tick); Fly.Cost.add("tick", c0)
+    Own.slow.tick(call); Fly.Cost.frame(); local c0 = Fly.Cost.on and Fly.Cost.clock(); local ok, err = pcall(tick); Fly.Cost.add("tick", c0)
     if ok then Safe.row = 0 end
     if not ok and (Safe.row or 0) < 90 then -- a fault outside the guarded parts: every spell lets go, the wand stays. Only when it goes on for about two seconds is it switched off
         Safe.row = (Safe.row or 0) + 1; if Safe.row == 1 then log("FAULT: " .. tostring(err) .. "; every spell lets go, the wand goes on"); pcall(castOff, "a fault") end
     elseif not ok then
-        broken = true; Fly.leave("clear", "script error"); if Fly.panic then pcall(Fly.panic.stop) end; pcall(putAway, "script error"); pcall(Menu.close); pcall(castOff, "script error"); armGone()
+        broken = true; Own.slow.stop(call); Fly.leave("clear", "script error"); if Fly.panic then pcall(Fly.panic.stop) end; pcall(putAway, "script error"); pcall(Menu.close); pcall(castOff, "script error"); armGone()
         tell("the wand switched itself off, see vise.log"); log("error: " .. tostring(err))
     end
 end)
@@ -3117,8 +3142,8 @@ if vise.exports and vise.exports.provide then vise.exports.provide("wand.water",
 vise.on_unload(function(reason)
     pcall(Menu.stop); keepLog(true); pcall(Fly.sheets.stop, "script stopped"); if Fly.water then pcall(Fly.water.stop) end
     if reason == "shutdown" then return end -- the game is closing: natives are gone
-    Fly.leave("clear", "script stopped")
+    Own.slow.stop(call); Fly.leave("clear", "script stopped")
     if Fly.panic then pcall(Fly.panic.stop) end
     pcall(putAway, "script stopped"); pcall(castOff, "script stopped"); armGone()
 end)
-log("v0.23.0 (Elder Wand, " .. #SPELLS .. " spells) loaded: pick the flashlight in the weapon wheel, or press " .. Menu.name("draw") .. "; " .. Menu.name("next") .. " changes the spell, " .. Menu.name("menu") .. " opens the menu")
+log("v0.31.1 (Elder Wand, " .. #SPELLS .. " spells) loaded: pick the flashlight in the weapon wheel, or press " .. Menu.name("draw") .. "; " .. Menu.name("next") .. " changes the spell, " .. Menu.name("menu") .. " opens the menu")
