@@ -6,6 +6,10 @@
 
 GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and controller
 
+![All sixteen spells](docs/images/all-sixteen-spells.jpg)
+
+<sub>Rendered pictures of the spells, not screenshots from the game. Each one in full size: [docs/images/spells](docs/images/spells)</sub>
+
 </div>
 
 ---
@@ -56,6 +60,16 @@ GTA VI 1.0.2.1 · VODKA, Tequila or Vodka Continued · VISE · Keyboard and cont
 - **Lock-on:** whoever you hit stays your target, so the next spells find them without aiming. The camera stays yours
 - **Twelve named combos:** cast one spell, then the right one on the same target while the first still works. Its name shows up and it hits harder. They work on vehicles too
 - **All of it can be switched off** in the Delete menu, one by one
+
+<p align="center"><img src="docs/images/spell-wheel.jpg" width="49%" alt="The spell wheel with eight spells, Descendo chosen"> <img src="docs/images/spell-book.jpg" width="49%" alt="The spell book, open at Descendo"></p>
+
+<details>
+<summary><b>See all the pages of the book</b></summary>
+
+![The pages of all sixteen spells](docs/images/spell-book-pages.jpg)
+![The two pages with the twelve combos](docs/images/spell-combos.jpg)
+
+</details>
 
 | Combo | First | Then |
 |---|---|---|
